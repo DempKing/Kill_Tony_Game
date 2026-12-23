@@ -46,6 +46,18 @@ func test_plain_performance_is_unchanged_by_new_factors() -> void:
 	check(sim.heckle.is_empty(), "no hecklers outside the live show")
 
 
+func test_bigger_rooms_expect_more() -> void:
+	var s := _state()
+	var bars: Array = []
+	for v in ["spur_open_mic", "lantern_showcase"]:
+		var sim := PerformanceSim.build(s, db(), v, s.jokes.keys(), 5)
+		check(not sim.perform_next()["factors"].has("bar"), "only live shows have expectations")
+		bars.append(sim.expectation())
+	check(float(bars[1]) > float(bars[0]), "a showcase asks for more than an open mic")
+	for k in ["tour_club", "tour_theater", "tour_arena"]:
+		check(float(db().show["expectations"].get(k, 0.0)) > float(bars[1]), "%s asks for more than Austin rooms" % k)
+
+
 func test_timing_grades() -> void:
 	var s := _state()
 	var sim := PerformanceSim.build(s, db(), "spur_open_mic", s.jokes.keys(), 5)

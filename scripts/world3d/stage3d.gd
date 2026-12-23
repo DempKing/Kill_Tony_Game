@@ -203,11 +203,11 @@ func _wall_tex(style: String) -> String:
 
 
 func _environment(back: Color, light: Color, style: String) -> void:
-	StageFx.room_environment(_root, back.darkened(0.88), back.lerp(light, 0.45).lerp(Color("#b9b4c8"), 0.55), 0.62 if style != "arena" else 0.4)
+	StageFx.room_environment(_root, back.darkened(0.88), back.lerp(light, 0.45).lerp(Color("#b9b4c8"), 0.55), 0.85 if style != "arena" else 0.5)
 	var house := OmniLight3D.new()
 	house.position = Vector3(0, 5.0, 4.5)
 	house.light_color = light
-	house.light_energy = 0.9
+	house.light_energy = 1.7
 	house.omni_range = 14.0
 	_root.add_child(house)
 	# Spill from the stage onto the first rows.
@@ -248,7 +248,9 @@ func camera_for(shot_id: String) -> Array:
 	var big := style in ["theater", "arena"]
 	match shot_id:
 		"set":
-			return [Vector3(1.35, 2.05, 3.5), Vector3(0.6, 0.98, -1.2), 42.0]
+			return [Vector3(1.35, 2.1, 3.6), Vector3(0.6, 1.2, -1.2), 44.0]
+		"title":
+			return [Vector3(-2.3, 1.75, 2.9), Vector3(-1.35, 1.62, -1.6), 46.0]
 		"close":
 			return [Vector3(-0.1, 2.0, 1.7), Vector3(0.6, 1.5, -1.2), 38.0]
 		"crowd":

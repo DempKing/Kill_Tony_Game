@@ -4,6 +4,18 @@ _Last updated: second pass. That pass replaced pronouns with gender, added 59
 joke pieces, and added promises, street NPCs, venue stages, the day summary and
 regular status._
 
+## Latest pass: graphics, UI and mechanics
+- **Mechanics:** live shows (joke hand, deliveries, punchline timing, moods,
+  hecklers, room expectations, nightly goals), XP, levels and 14 perks.
+- **Graphics:** clothed and animated crowds, lit stages with neon and haze,
+  3D rooms for every interior, a downtown skyline, new time-of-day lighting.
+- **UI:** one look for every screen, new fonts and icons, portraits, 3D
+  character creator, a full-screen show view, and a results screen that
+  explains every joke. 21 new sounds.
+- **Checked:** 1,641 checks pass; all seven playtest parts run with no script
+  errors; the web build was exported and started in headless Chromium.
+- **Not checked:** real GPUs, real speakers, a controller, a human player.
+
 ## Verification status
 - **Godot 4.3:** the project imports with no script errors. Two compile errors
   were found and fixed on the first real run: a type-inference failure in

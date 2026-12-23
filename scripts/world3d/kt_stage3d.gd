@@ -265,13 +265,13 @@ func _sync_people() -> void:
 			_panel.append(_seat_person(CharacterArt.npc_look(col.to_html(false), bool(o.get("female", false)), str(o.get("name", "")).length() * 3 + i), p, str(o.get("name", "Guest")), col, (i + 1) % 2))
 		_table_mic(_people, Vector3(p.x + 0.15, H + 0.85, Z_DESK - 0.1))
 	var host := _char("partner_host")
-	_panel.append(_seat_person(_partner_look("partner_host"), seats[0], str(host.get("label", "Host")) + " · host", Color(str(host.get("color", "#e0d0ff")))))
+	_panel.append(_seat_person(_partner_look("partner_host"), seats[0], str(host.get("label", "Host")) + ", host", Color(str(host.get("color", "#e0d0ff")))))
 	_table_mic(_people, Vector3(seats[0].x + 0.15, H + 0.85, Z_DESK - 0.1))
 	var rb := _char("partner_redban")
 	var st: Dictionary = layout.get("redban_station", {})
 	if not st.is_empty():
 		var seat := _v(st.get("seat", [140, 412]))
-		_redban = _seat_person(_partner_look("partner_redban"), Vector3(lx(seat.x), H, Z_SEAT), str(rb.get("label", "Redban")) + " · sound", Color(str(rb.get("color", "#ff7a7a"))), 1 if occupants.size() % 2 == 0 else 0)
+		_redban = _seat_person(_partner_look("partner_redban"), Vector3(lx(seat.x), H, Z_SEAT), str(rb.get("label", "Redban")) + ", sound", Color(str(rb.get("color", "#ff7a7a"))), 1 if occupants.size() % 2 == 0 else 0)
 	# Whoever is at the mic.
 	_at_mic = null
 	if player_at_mic:

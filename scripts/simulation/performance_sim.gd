@@ -204,6 +204,12 @@ func delivery_value(familiarity: float) -> float:
 		+ float(ctx["stage_presence"]) * float(mix.get("stage_presence", 0.15)))
 
 
+## Bigger rooms expect more, so good habits keep mattering late in a career.
+func expectation() -> float:
+	var e: Dictionary = db.show.get("expectations", {})
+	return float(e.get(str(venue.get("kind", "")), e.get("open_mic", 0)))
+
+
 func _style_matches(st: Array) -> bool:
 	return st.has(str(ctx["style"])) or (str(ctx["style2"]) != "" and st.has(str(ctx["style2"])))
 
@@ -239,6 +245,8 @@ func factors_for(j: Dictionary) -> Dictionary:
 	fit += (float(j["originality"]) - 5.0) * ow
 	var clamp_v := _b("fit_clamp", 12.0)
 	f["fit"] = clampf(fit, -clamp_v, clamp_v)
+	if live:
+		f["bar"] = -expectation()
 	f["momentum"] = momentum
 	# Exposure: rooms that have heard the joke react less.
 	var n: int = int(j["exposure"])

@@ -28,6 +28,9 @@ var doors: Array = []          # [MeshInstance3D, location_id]
 var markers: Dictionary = {}   # observation id -> Node3D
 var bag3d: Node3D
 var bulbs: Array = []
+var night_glows: Array = []  # halos and light pools, evening and night only
+var signs: Array = []        # [Label3D, Color]
+var _skyline_mat: ShaderMaterial
 var marquee_label: Label3D
 var south_full: Array = []    # [Node3D full, Node3D cutaway, Rect2 footprint]
 var _last_block: int = -1
@@ -49,6 +52,7 @@ func setup(p_db: ContentDB, p_state: GameState, p_map: DistrictMap, p_player: Pl
 	npcs2d = p_npcs
 	reduced = GameSettings.reduced_motion()
 	_build_environment()
+	_build_skyline()
 	_build_ground()
 	for id in db.location_order:
 		var loc: Dictionary = db.locations[id]
@@ -86,8 +90,17 @@ func _build_environment() -> void:
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	env.tonemap_white = 1.8
+	env.glow_enabled = true
+	env.glow_intensity = 0.45
+	env.glow_bloom = 0.03
+	env.glow_hdr_threshold = 0.95
+	env.adjustment_enabled = true
+	env.adjustment_contrast = 1.08
+	env.adjustment_saturation = 1.12
 	env.fog_enabled = true
-	env.fog_density = 0.004
+	env.fog_density = 0.002
+	env.fog_sky_affect = 0.0
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
@@ -100,40 +113,41 @@ func refresh_time() -> void:
 	var b := state.block
 	_last_block = b
 	var night := b >= 2
-	match b:
-		0:
-			sky_mat.sky_top_color = Color("#6f9fd8")
-			sky_mat.sky_horizon_color = Color("#f2d4ac")
-			sun.light_color = Color("#ffe2b8")
-			sun.light_energy = 1.0
-			sun.rotation_degrees = Vector3(-25, -60, 0)
-		1:
-			sky_mat.sky_top_color = Color("#3f86d8")
-			sky_mat.sky_horizon_color = Color("#cfe3f2")
-			sun.light_color = Color("#fff6e8")
-			sun.light_energy = 1.25
-			sun.rotation_degrees = Vector3(-55, 20, 0)
-		2:
-			sky_mat.sky_top_color = Color("#1c1440")
-			sky_mat.sky_horizon_color = Color("#d8705a")
-			sun.light_color = Color("#ffb080")
-			sun.light_energy = 0.45
-			sun.rotation_degrees = Vector3(-10, 70, 0)
-		_:
-			sky_mat.sky_top_color = Color("#04050e")
-			sky_mat.sky_horizon_color = Color("#181232")
-			sun.light_color = Color("#8090d0")
-			sun.light_energy = 0.18
-			sun.rotation_degrees = Vector3(-60, -30, 0)
-	sky_mat.ground_bottom_color = Color("#101014")
+	# Sky top, horizon, sun color, sun energy, sun angle, ambient energy.
+	var looks: Array = [
+		["#4f86c6", "#f3c78f", "#ffcf94", 1.5, Vector3(-30, -52, 0), 0.34],
+		["#2f74c4", "#b9d6ea", "#ffedc8", 1.75, Vector3(-50, 32, 0), 0.32],
+		["#241a4a", "#e0684a", "#ff9a5c", 0.55, Vector3(-9, 62, 0), 0.36],
+		["#05060f", "#1d1a33", "#8fa0dc", 0.22, Vector3(-58, -30, 0), 0.34],
+	]
+	var lk: Array = looks[clampi(b, 0, 3)]
+	sky_mat.sky_top_color = Color(str(lk[0]))
+	sky_mat.sky_horizon_color = Color(str(lk[1]))
+	sky_mat.sky_curve = 0.12
+	sun.light_color = Color(str(lk[2]))
+	sun.light_energy = float(lk[3]) * 1.2
+	sun.rotation_degrees = lk[4]
+	sky_mat.ground_bottom_color = sky_mat.sky_horizon_color.darkened(0.5)
 	sky_mat.ground_horizon_color = sky_mat.sky_horizon_color
-	env.ambient_light_energy = 0.9 if not night else 0.45
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = sky_mat.sky_top_color.lerp(sky_mat.sky_horizon_color, 0.45).lerp(Color.WHITE, 0.35)
+	env.ambient_light_energy = float(lk[5]) * 1.2
 	env.fog_light_color = sky_mat.sky_horizon_color
+	_skyline_mat.set_shader_parameter("night", 1.0 if b == 3 else (0.75 if b == 2 else 0.0))
+	_skyline_mat.set_shader_parameter("haze", sky_mat.sky_horizon_color)
+	for g in night_glows:
+		(g as Node3D).visible = night
+	for sg in signs:
+		var sl: Label3D = sg[0]
+		var sc: Color = sg[1]
+		sl.modulate = sc.lerp(Color.WHITE, 0.4) if night else sc.lerp(Color.WHITE, 0.72)
+		sl.outline_modulate = Color(sc, 0.9) if night else Color(0.06, 0.05, 0.05, 0.9)
 	for l in lamp_lights:
 		(l as OmniLight3D).visible = night
 	for w in windows:
 		var mi: MeshInstance3D = w[0]
-		mi.material_override = Mat3D.glow(Color("#ffd98a"), 1.4) if night and bool(w[1]) else Mat3D.color(Color("#2c4058"), 0.15, 0.4)
+		var tone: Color = [Color("#ffcf87"), Color("#ffb968"), Color("#ffe0b0"), Color("#a9c8e8")][absi(int(mi.position.x * 3.0 + mi.position.y * 5.0)) % 4]
+		mi.material_override = Mat3D.glow(tone, 1.0) if night and bool(w[1]) else Mat3D.color(Color("#1d2b38"), 0.12, 0.5)
 	for d in doors:
 		var dm: MeshInstance3D = d[0]
 		var open := GameSim.location_open(db, str(d[1]), b)
@@ -155,10 +169,10 @@ func _build_ground() -> void:
 	var rt := float(db.world.get("road_top", 600)) * S
 	var rb := float(db.world.get("road_bottom", 700)) * S
 	var sb := 780.0 * S
-	Mat3D.box(self, Vector3(W * 0.5, -0.06, H * 0.5), Vector3(W + 60, 0.1, H + 60), Mat3D.surface("asphalt_01", Color("#6a6c74"), 0.25))
-	Mat3D.box(self, Vector3(W * 0.5, 0.0, (rt + rb) * 0.5), Vector3(W + 60, 0.02, rb - rt), Mat3D.surface("asphalt_01", Color("#8a8c94"), 0.25))
-	Mat3D.box(self, Vector3(W * 0.5, 0.075, (st + rt) * 0.5), Vector3(W + 60, 0.15, rt - st), Mat3D.surface("concrete_tiles_02", Color("#d0d2d8"), 0.5))
-	Mat3D.box(self, Vector3(W * 0.5, 0.075, (rb + sb) * 0.5), Vector3(W + 60, 0.15, sb - rb), Mat3D.surface("concrete_tiles_02", Color("#c4c6cc"), 0.5))
+	Mat3D.box(self, Vector3(W * 0.5, -0.06, H * 0.5), Vector3(W + 500, 0.1, H + 500), Mat3D.surface("asphalt_01", Color("#5d5c60"), 0.25))
+	Mat3D.box(self, Vector3(W * 0.5, 0.0, (rt + rb) * 0.5), Vector3(W + 60, 0.02, rb - rt), Mat3D.surface("asphalt_01", Color("#6f6d70"), 0.25))
+	Mat3D.box(self, Vector3(W * 0.5, 0.075, (st + rt) * 0.5), Vector3(W + 60, 0.15, rt - st), Mat3D.surface("concrete_tiles_02", Color("#bdb4a6"), 0.5))
+	Mat3D.box(self, Vector3(W * 0.5, 0.075, (rb + sb) * 0.5), Vector3(W + 60, 0.15, sb - rb), Mat3D.surface("concrete_tiles_02", Color("#b3aa9d"), 0.5))
 	var lane := Mat3D.color(Color("#e0c860"), 0.6)
 	var x := 0.0
 	while x < W:
@@ -184,11 +198,66 @@ func _sign(pos: Vector3, text: String, col: Color, width: float, rot_y: float = 
 		parent = self
 	var board := Mat3D.box(parent, pos + Vector3(0, 0, -0.06).rotated(Vector3.UP, rot_y), Vector3(width, 0.9, 0.12), Mat3D.color(Color("#141218"), 0.5))
 	board.rotation.y = rot_y
-	var fs := 64
-	while fs > 24 and ThemeDB.fallback_font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.01 > width - 0.3:
+	var fs := 84
+	while fs > 24 and UiKit.display_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.01 > width - 0.3:
 		fs -= 2
 	var l := Mat3D.label(parent, pos + Vector3(0, 0, 0.02).rotated(Vector3.UP, rot_y), text, fs, col.lightened(0.2), false, 6)
 	l.rotation.y = rot_y
+	signs.append([l, col])
+	var g := StageFx.halo(parent, pos + Vector3(0, 0, 0.05).rotated(Vector3.UP, rot_y), Vector2(width * 1.35, 3.4), Color(col, 0.34), false, false)
+	g.rotation.y = rot_y
+	night_glows.append(g)
+	var spill := StageFx.halo(parent, Vector3(pos.x, 0.17, pos.z) + Vector3(0, 0, 1.9).rotated(Vector3.UP, rot_y), Vector2(width * 1.1, 4.4), Color(col, 0.30), true)
+	night_glows.append(spill)
+
+
+## A ring of downtown towers behind the street. One shader draws the windows,
+## so the whole skyline is a single cheap material.
+func _build_skyline() -> void:
+	var sh := Shader.new()
+	sh.code = """
+shader_type spatial;
+render_mode unshaded, fog_disabled;
+uniform float night = 0.0;
+uniform vec4 haze : source_color = vec4(0.7, 0.75, 0.8, 1.0);
+varying vec3 wp;
+varying vec3 wn;
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+void vertex() {
+	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = NORMAL;
+}
+void fragment() {
+	vec2 uv = vec2(abs(wn.x) > 0.5 ? wp.z : wp.x, wp.y) / vec2(1.7, 2.6);
+	vec2 cell = floor(uv);
+	vec2 f = fract(uv);
+	float pane = step(0.18, f.x) * step(f.x, 0.82) * step(0.22, f.y) * step(f.y, 0.78) * step(abs(wn.y), 0.5);
+	float h = hash(cell + floor(wp.z * 0.02));
+	vec3 wall = mix(vec3(0.30, 0.29, 0.31), vec3(0.030, 0.028, 0.045), night);
+	vec3 glass = mix(vec3(0.20, 0.27, 0.34), vec3(0.045, 0.05, 0.08), night);
+	vec3 lit = mix(vec3(1.0, 0.76, 0.42), vec3(0.75, 0.85, 1.0), step(0.8, hash(cell * 1.7)));
+	vec3 c = mix(wall, glass, pane);
+	c = mix(c, lit * (0.45 + 0.55 * h), pane * step(0.68, h) * step(0.3, night));
+	float far = clamp((-wp.z - 6.0) / 85.0, 0.0, 1.0);
+	c = mix(c, haze.rgb, far * mix(0.75, 0.45, night) + smoothstep(14.0, 0.0, wp.y) * 0.2);
+	ALBEDO = c;
+}
+"""
+	_skyline_mat = ShaderMaterial.new()
+	_skyline_mat.shader = sh
+	var W := float(db.world.get("width", 2600)) * S
+	var rg := RandomNumberGenerator.new()
+	rg.seed = 512
+	for row in range(3):
+		var x := -70.0
+		while x < W + 70.0:
+			var bw := rg.randf_range(8.0, 17.0)
+			var bh := rg.randf_range(12.0, 26.0) + row * 11.0
+			if rg.randf() < 0.14:
+				bh += 24.0
+			var bz := -14.0 - row * 24.0 - rg.randf_range(0.0, 9.0)
+			Mat3D.box(self, Vector3(x + bw * 0.5, bh * 0.5, bz), Vector3(bw, bh, 9.0), _skyline_mat)
+			x += bw + rg.randf_range(0.5, 7.0)
 
 
 func _awning(center: Vector3, width: float, col: Color) -> void:
@@ -218,7 +287,7 @@ func _build_north(loc: Dictionary) -> void:
 	var mat_id: String = {"hostel": "red_brick_03", "lantern": "red_brick_03"}.get(id, "plastered_wall")
 	var front := r.end.y
 	var cx := r.get_center().x
-	Mat3D.box(self, Vector3(cx, h * 0.5, r.get_center().y), Vector3(r.size.x, h, r.size.y), Mat3D.surface(mat_id, base.lightened(0.55), 0.5 if mat_id == "red_brick_03" else 0.35))
+	Mat3D.box(self, Vector3(cx, h * 0.5, r.get_center().y), Vector3(r.size.x, h, r.size.y), Mat3D.surface(mat_id, base.lightened(0.34), 0.5 if mat_id == "red_brick_03" else 0.35))
 	# Cornice and roof.
 	Mat3D.box(self, Vector3(cx, h + 0.15, front - 0.05), Vector3(r.size.x + 0.4, 0.3, 0.5), Mat3D.color(base.darkened(0.35), 0.7))
 	Mat3D.box(self, Vector3(cx, h + 0.02, r.get_center().y), Vector3(r.size.x, 0.05, r.size.y), Mat3D.surface("gravel_concrete", Color("#9a9ca4"), 0.4))
@@ -258,7 +327,7 @@ func _build_south(loc: Dictionary) -> void:
 	var front := r.position.y
 	var cx := r.get_center().x
 	var mat_id := "plastered_wall" if id == "mart" else "factory_brick"
-	var wall := Mat3D.surface(mat_id, base.lightened(0.6), 0.4)
+	var wall := Mat3D.surface(mat_id, base.lightened(0.4), 0.4)
 	var full := Node3D.new()
 	add_child(full)
 	Mat3D.box(full, Vector3(cx, h * 0.5, r.get_center().y), Vector3(r.size.x, h, r.size.y), wall)
@@ -291,7 +360,7 @@ func _build_south(loc: Dictionary) -> void:
 	for side in [[Vector3(cx, 0.45, front + 0.12), Vector3(r.size.x, 0.9, 0.24)], [Vector3(cx, 0.45, r.end.y - 0.12), Vector3(r.size.x, 0.9, 0.24)], [Vector3(r.position.x + 0.12, 0.45, r.get_center().y), Vector3(0.24, 0.9, r.size.y)], [Vector3(r.end.x - 0.12, 0.45, r.get_center().y), Vector3(0.24, 0.9, r.size.y)]]:
 		Mat3D.box(cut, side[0], side[1], wall)
 	Mat3D.label(cut, Vector3(cx, 0.14, front + 1.4), str(loc["name"]).to_upper(), 110, sign_c.lightened(0.25), false, 12).rotation.x = -PI * 0.5
-	Mat3D.box(cut, Vector3(d3.x, 0.12, front + 0.5), Vector3(1.4, 0.04, 0.8), Mat3D.glow(sign_c, 0.8))
+	Mat3D.box(cut, Vector3(d3.x, 0.12, front + 0.42), Vector3(1.4, 0.04, 0.5), Mat3D.surface("wood_floor", Color("#8a6a4a"), 1.0))
 	south_full.append([full, cut, r])
 	var door := Mat3D.box(full, Vector3(d3.x, 1.1, front - 0.03), Vector3(1.2, 2.2, 0.05), Mat3D.color(Color("#3a2414"), 0.6))
 	doors.append([door, id])
@@ -303,10 +372,10 @@ func _build_mothership(loc: Dictionary) -> void:
 	var h := 16.0
 	var front := r.end.y
 	var cx := r.get_center().x
-	var sign_c := Color(str(loc.get("sign_color", "#b88cff")))
+	var sign_c := Color(str(loc.get("sign_color", "#86ecc8")))
 	# A well-kept flagship club: smooth satin panels, a polished granite base,
 	# brushed-metal fins with LED strips, and a glass lobby. No grime textures.
-	Mat3D.box(self, Vector3(cx, h * 0.5, r.get_center().y), Vector3(r.size.x, h, r.size.y), Mat3D.color(Color("#3c3f86"), 0.35, 0.25))
+	Mat3D.box(self, Vector3(cx, h * 0.5, r.get_center().y), Vector3(r.size.x, h, r.size.y), Mat3D.color(Color("#262b45"), 0.35, 0.3))
 	Mat3D.box(self, Vector3(cx, 1.3, front + 0.06), Vector3(r.size.x + 0.1, 2.6, 0.14), Mat3D.color(Color("#141420"), 0.12, 0.3))
 	Mat3D.box(self, Vector3(cx, 2.62, front + 0.14), Vector3(r.size.x + 0.1, 0.06, 0.04), Mat3D.glow(sign_c, 1.6))
 	Mat3D.box(self, Vector3(cx, h + 0.15, front - 0.1), Vector3(r.size.x + 0.4, 0.3, 0.6), Mat3D.color(Color("#c8cad8"), 0.25, 0.8))
@@ -316,7 +385,19 @@ func _build_mothership(loc: Dictionary) -> void:
 		Mat3D.box(self, Vector3(fx, h * 0.5 + 1.3, front + 0.12), Vector3(0.3, h - 2.6, 0.24), Mat3D.color(Color("#b8bccc"), 0.3, 0.85))
 		Mat3D.box(self, Vector3(fx, h * 0.5 + 1.3, front + 0.25), Vector3(0.05, h - 2.6, 0.02), Mat3D.glow(sign_c.lerp(Color.WHITE, 0.3), 1.2))
 	# Glass lobby band.
-	Mat3D.box(self, Vector3(cx, 1.4, front + 0.15), Vector3(12.0, 2.4, 0.05), Mat3D.color(Color(0.55, 0.65, 0.95, 0.55), 0.05, 0.4))
+	var frame := Mat3D.color(Color("#c8cad8"), 0.3, 0.8)
+	for k in range(6):
+		var gx := cx - 5.0 + k * 2.0
+		if absf(gx - to3(map.door_of(loc)).x) > 1.6:
+			var pane := Mat3D.box(self, Vector3(gx, 1.4, front + 0.15), Vector3(1.9, 2.4, 0.05), Mat3D.color(Color("#2c3f5c"), 0.08, 0.5))
+			windows.append([pane, true])
+	for k in range(7):
+		Mat3D.box(self, Vector3(cx - 6.0 + k * 2.0, 1.4, front + 0.18), Vector3(0.07, 2.5, 0.08), frame)
+	Mat3D.box(self, Vector3(cx, 2.6, front + 0.18), Vector3(12.0, 0.08, 0.08), frame)
+	# Show posters either side of the lobby.
+	for e in [[-7.4, "#c23a2b"], [-8.9, "#e0a02e"], [7.4, "#2f7f8a"]]:
+		Mat3D.box(self, Vector3(cx + float(e[0]), 1.45, front + 0.16), Vector3(1.15, 1.7, 0.06), Mat3D.color(Color("#d8c7a0"), 0.5))
+		Mat3D.box(self, Vector3(cx + float(e[0]), 1.6, front + 0.2), Vector3(0.98, 1.1, 0.02), Mat3D.color(Color(str(e[1])), 0.7))
 	# Saucer.
 	var c := Vector3(cx, h * 0.72, front + 2.4)
 	var disc := MeshInstance3D.new()
@@ -335,7 +416,7 @@ func _build_mothership(loc: Dictionary) -> void:
 	sph.height = 4.2
 	sph.is_hemisphere = true
 	dome.mesh = sph
-	dome.material_override = Mat3D.color(Color("#6a70d8", 0.85), 0.1, 0.3)
+	dome.material_override = Mat3D.color(Color("#7fd9c0", 0.8), 0.1, 0.3)
 	dome.position = c + Vector3(0, 0.45, 0)
 	add_child(dome)
 	var bulb_mesh := SphereMesh.new()
@@ -348,7 +429,11 @@ func _build_mothership(loc: Dictionary) -> void:
 		b.position = c + Vector3(cos(a) * 9.0, 0.45, sin(a) * 9.0)
 		add_child(b)
 		bulbs.append(b)
-	Mat3D.label(self, Vector3(cx, 9.4, front + 0.2), "COMEDY MOTHERSHIP", 120, sign_c.lightened(0.3), false, 12)
+	var big := Mat3D.label(self, Vector3(cx, 9.4, front + 0.32), "COMEDY MOTHERSHIP", 150, sign_c.lightened(0.3), false, 12)
+	signs.append([big, sign_c])
+	night_glows.append(StageFx.halo(self, Vector3(cx, 9.4, front + 0.3), Vector2(19.0, 6.5), Color(sign_c, 0.35), false, false))
+	night_glows.append(StageFx.halo(self, Vector3(cx, 0.17, front + 4.0), Vector2(24.0, 9.0), Color("#ffd58a", 0.45), true))
+	night_glows.append(StageFx.beam(self, Vector3(cx, h * 0.72 - 0.5, front + 2.4), Vector3(cx, 0.2, front + 3.4), 4.6, sign_c, 0.13))
 	# Marquee.
 	var mq := Vector3(cx, 6.2, front + 0.6)
 	Mat3D.box(self, mq, Vector3(r.size.x * 0.7, 1.8, 0.8), Mat3D.color(Color("#0a0a14"), 0.4))
@@ -357,17 +442,18 @@ func _build_mothership(loc: Dictionary) -> void:
 	marquee_label = Mat3D.label(self, mq + Vector3(0, 0, 0.42), "", 84, Color("#ffe27a"), false, 6)
 	# Canopy and doors.
 	var d3 := to3(map.door_of(loc))
-	Mat3D.box(self, Vector3(d3.x, 3.3, front + 1.4), Vector3(10.0, 0.25, 2.8), Mat3D.color(Color("#2c2c54"), 0.5))
+	Mat3D.box(self, Vector3(d3.x, 3.3, front + 0.9), Vector3(10.0, 0.22, 1.7), Mat3D.color(Color("#1b1f33"), 0.4))
 	for i in range(14):
-		var bp := Mat3D.box(self, Vector3(d3.x - 4.6 + i * 0.71, 3.15, front + 2.75), Vector3(0.14, 0.14, 0.14), Mat3D.glow(Color("#fff2b0"), 2.0))
+		var bp := Mat3D.box(self, Vector3(d3.x - 4.6 + i * 0.71, 3.15, front + 1.72), Vector3(0.14, 0.14, 0.14), Mat3D.glow(Color("#fff2b0"), 2.0))
 		bulbs.append(bp)
 	for sx in [-1.0, 1.0]:
-		var door := Mat3D.box(self, Vector3(d3.x + sx * 0.8, 1.2, front + 0.04), Vector3(1.4, 2.4, 0.05), Mat3D.color(Color("#3a3050"), 0.5))
+		var door := Mat3D.box(self, Vector3(d3.x + sx * 0.72, 1.2, front + 0.2), Vector3(1.36, 2.4, 0.06), Mat3D.color(Color("#3a3050"), 0.5))
+		Mat3D.box(self, Vector3(d3.x + sx * 0.16, 1.15, front + 0.27), Vector3(0.05, 0.8, 0.05), Mat3D.color(Color("#c8cad8"), 0.3, 0.8))
 		doors.append([door, str(loc["id"])])
 	var search := SpotLight3D.new()
 	search.position = Vector3(cx, h + 1.0, r.get_center().y)
 	search.rotation_degrees = Vector3(80, 0, 0)
-	search.light_color = Color("#c8b0ff")
+	search.light_color = sign_c
 	search.spot_range = 60.0
 	search.light_energy = 0.0
 	add_child(search)
@@ -405,8 +491,8 @@ func _build_hotspots() -> void:
 	var bc := Vector3(bs.get_center().x, 0.15, bs.get_center().y)
 	for sx in [-1.0, 1.0]:
 		Mat3D.box(self, bc + Vector3(sx * bs.size.x * 0.45, 1.25, 0), Vector3(0.1, 2.5, 0.1), Mat3D.color(Color("#8a9aa8"), 0.4, 0.7))
-	Mat3D.box(self, bc + Vector3(0, 2.55, 0), Vector3(bs.size.x, 0.1, bs.size.y + 0.6), Mat3D.color(Color(0.6, 0.85, 1.0, 0.22), 0.1))
-	Mat3D.box(self, bc + Vector3(0, 1.2, bs.size.y * 0.5), Vector3(bs.size.x, 2.0, 0.05), Mat3D.color(Color(0.6, 0.85, 1.0, 0.15), 0.1))
+	Mat3D.box(self, bc + Vector3(0, 2.55, 0), Vector3(bs.size.x, 0.1, bs.size.y + 0.6), Mat3D.color(Color(0.6, 0.85, 1.0, 0.08), 0.1))
+	Mat3D.box(self, bc + Vector3(0, 1.2, bs.size.y * 0.5), Vector3(bs.size.x, 2.0, 0.05), Mat3D.color(Color(0.6, 0.85, 1.0, 0.07), 0.1))
 	Mat3D.box(self, bc + Vector3(0, 0.45, 0.4), Vector3(bs.size.x * 0.7, 0.08, 0.4), Mat3D.surface("dark_wood", Color("#c09070"), 1.0))
 	Mat3D.box(self, bc + Vector3(bs.size.x * 0.5 + 0.5, 1.6, 0), Vector3(0.08, 3.2, 0.08), Mat3D.color(Color("#9aa0a8"), 0.4, 0.7))
 	Mat3D.label(self, bc + Vector3(bs.size.x * 0.5 + 0.5, 3.0, 0.1), "BUS", 48, Color("#7fd1ff"), true)
@@ -419,7 +505,7 @@ func _build_hotspots() -> void:
 		Mat3D.box(self, jc + Vector3(-1.2 + (i % 3) * 1.0, 1.0 + int(i / 3) * 0.4, -0.07), Vector3(0.7, 0.3, 0.01), Mat3D.color(pc, 0.9))
 	for sx in [-1.0, 1.0]:
 		Mat3D.box(self, jc + Vector3(sx * (jb.size.x * 0.5), 0.5, 0), Vector3(0.1, 1.0, 0.1), Mat3D.surface("dark_wood", Color("#8a6a40"), 1.0))
-	var jl := Mat3D.label(self, jc + Vector3(0, 2.4, -0.1), "JOBS · NOTICES", 40, Color("#ffd28a"))
+	var jl := Mat3D.label(self, jc + Vector3(0, 2.4, -0.1), "JOBS AND NOTICES", 40, Color("#ffd28a"))
 	jl.rotation.y = PI
 
 
@@ -451,6 +537,8 @@ func _build_props() -> void:
 		light.omni_range = 9.0
 		add_child(light)
 		lamp_lights.append(light)
+		night_glows.append(StageFx.halo(self, lp + Vector3(0, 0.02, 0.6 * toward_road), Vector2(7.5, 7.5), Color("#ffc070", 0.42), true))
+		night_glows.append(StageFx.halo(self, lp + Vector3(0, 3.1, 0.75 * toward_road), Vector2(2.4, 2.4), Color("#ffd49a", 0.6), false, false))
 	# Hydrants, trash cans, utility boxes, plants.
 	var hyd_keep := ["fire_hydrant", "fire_hydrant_cap_01", "fire_hydrant_cap_02", "fire_hydrant_cap_03", "fire_hydrant_chain"]
 	for x in [470.0, 1560.0, 2330.0]:

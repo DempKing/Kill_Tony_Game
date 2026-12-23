@@ -1,5 +1,16 @@
 {
  "_comment": "Live-show content: room moods, delivery approaches, hecklers and per-show challenges. All text is original. Numbers are tuning values.",
+ "expectations": {
+  "_comment": "Live shows only. How much a room expects from you, taken off every joke. Bigger rooms ask for more.",
+  "open_mic": 6,
+  "showcase": 15,
+  "late_show": 13,
+  "kill_tony": 11,
+  "secret_show": 18,
+  "tour_club": 19,
+  "tour_theater": 24,
+  "tour_arena": 30
+ },
  "moods": {
   "cold": {
    "label": "Cold",
@@ -346,5 +357,19 @@
    "value": 1,
    "min_jokes": 2
   }
+ ],
+ "bucket_beats": [
+  "They sprint up, drop the mic, and get their biggest laugh from the drop.",
+  "One solid minute about an ex. The panel wants to hear from the ex.",
+  "They forget the ending and say so. Somehow that's the ending.",
+  "A schoolteacher. Filthy. The room has to recover.",
+  "Sixty seconds of crowd work with a man who is asleep.",
+  "They bow at forty seconds. The band isn't sure what to do.",
+  "First time ever on a stage. You can hear the paper shaking. The room is kind about it.",
+  "They do an impression of their boss. Their boss is here.",
+  "Great opening line. It was also the closing line.",
+  "They leave with a joke book and a haunted look.",
+  "A magician. Nobody asked. It kind of works.",
+  "The bit has a prop. The prop has other plans."
  ]
 }

@@ -17,8 +17,11 @@ page once to enable sound. Progress saves in your browser.
 > a Steam stub.
 > - **3D:** the street, the clubs, tour venues and the Kill Tony stage are 3D.
 >   Art is CC0 from Poly Haven and Quaternius; nothing is partner-approved.
-> - **Tests:** 944 automated checks pass, and a scripted playtest drives the
+> - **Tests:** 1,641 automated checks pass, and a scripted playtest drives the
 >   game from the title screen to an arena show.
+> - **Latest pass:** live shows (deliveries, punchline timing, crowd moods,
+>   hecklers, nightly goals), levels and perks, 3D interiors, and a new look
+>   and sound for every screen.
 > - **Not yet done:** a human playtest, running the Windows build on Windows,
 >   frame-rate checks on real GPUs, and Steam.
 >
@@ -64,8 +67,9 @@ Exit code 0 means every test passed. See [docs/TESTING.md](docs/TESTING.md).
 ```
 godot --path . -- --playtest=/some/output/dir
 ```
-Add `--artshots` for a quick visual pass (about 10 key screens). The full run
-plays through the title screen, character creation, the arrival, the
+Add `--part=<name>` to run one part: `start`, `life`, `menus`, `show`, `kt`,
+`tour` or `panel`. Parts are independent, so they can run at the same time
+(give each its own `XDG_DATA_HOME`). The full run plays through the title screen, character creation, the arrival, the
 journal, the hostel, an open-mic set with results, Monday signup, and a full
 Kill Tony night (forced pull, set, interview, rewards). It saves a numbered
 screenshot at each step. It needs a display; on a headless Linux box use

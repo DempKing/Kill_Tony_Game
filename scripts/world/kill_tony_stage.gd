@@ -14,6 +14,7 @@ var ui: UiLayer
 var runner: PerformanceRunner
 var sim: PerformanceSim
 var caption: Label
+var _kitten: bool = false
 
 
 func _ready() -> void:
@@ -38,7 +39,7 @@ func _ready() -> void:
 	add_child(art)
 	ui = UiLayer.new()
 	add_child(ui)
-	caption = UiKit.label("", 24, Color("#ffe27a"))
+	caption = UiKit.title("", 30, UiKit.C_WARN)
 	caption.position = Vector2(30, 20)
 	caption.custom_minimum_size = Vector2(1200, 0)
 	caption.add_theme_color_override("font_outline_color", Color.BLACK)
@@ -106,29 +107,34 @@ func _resume() -> void:
 func _waiting() -> void:
 	art.show_bucket = true
 	art.player_at_mic = false
-	caption.text = "Kill Tony · Comedy Mothership · %s" % CalendarRules.describe(s.day, s.block)
+	caption.text = "Kill Tony, %s" % CalendarRules.describe(s.day, s.block)
 	var lines: Dictionary = db.partner.get("lines", {})
 	if bool(bucket_draw.get("regular", false)):
 		ui.dialog("Regular spot", GameSim.fmt(s, db, str(lines.get("regular_intro", "You're on the lineup tonight."))), [{"label": "Walk to the mic", "cb": func(): _goto_minute()}])
 		return
-	var body := "%s\n\nTonight: %d names in the bucket. %d will be pulled. Fame doesn't help; your slip is just a slip." % [lines.get("bucket_intro", ""), int(bucket_draw["entrants"]), int(bucket_draw["pulls"])]
-	ui.dialog("The bucket", body, [{"label": "Watch the names get pulled", "cb": func(): _reveal(0)}])
+	_frame("bucket")
+	var body := "%s\n\n%d names in the bucket tonight. %d will be pulled. Fame doesn't help. Your slip is just a slip." % [lines.get("bucket_intro", ""), int(bucket_draw["entrants"]), int(bucket_draw["pulls"])]
+	ui.dialog("The bucket", body, [{"label": "Watch the names get pulled", "primary": true, "cb": func(): _reveal()}])
 
 
-func _reveal(i: int) -> void:
-	var names: Array = bucket_draw["names"]
-	if i >= names.size():
-		_not_selected()
-		return
-	var n: String = str(names[i])
-	if n == "__player__":
-		Sfx.play("sting")
-		art.reaction = 0.6
-		art.band_cue = 1.0
-		var golden := " (Your golden ticket guarantees this spot.)" if bool(bucket_draw.get("golden", false)) else ""
-		ui.dialog("Name #%d" % (i + 1), "\"%s!\"\n\n%s%s" % [s.player.get("stage_name", ""), GameSim.fmt(s, db, str(db.partner.get("lines", {}).get("called_up", "Your name is called."))), golden], [{"label": "Walk to the mic", "cb": func(): _goto_minute()}])
-		return
-	ui.dialog("Name #%d" % (i + 1), "\"%s.\"\n\nA comic in a denim jacket jogs to the stage. You clap. You're still in the bucket..." % n if i < names.size() - 1 else "\"%s.\"\n\nThat's the last name." % n, [{"label": "Next name", "cb": func(): _reveal(i + 1)}])
+func _reveal() -> void:
+	var br := BucketReveal.new().setup(bucket_draw["names"], str(s.player.get("stage_name", "")), db.show.get("bucket_beats", []), int(night["day"]))
+	br.pulled.connect(func(is_player: bool):
+		art.band_cue = 1.0 if is_player else 0.3
+		art.reaction = 0.8 if is_player else 0.25)
+	br.done.connect(func(selected: bool):
+		ui.close_all()
+		if selected:
+			_called()
+		else:
+			_not_selected())
+	ui.open_low(br, 860)
+
+
+func _called() -> void:
+	_frame("arrival")
+	var golden := " Your golden ticket guaranteed the spot." if bool(bucket_draw.get("golden", false)) else ""
+	ui.dialog("That's you", GameSim.fmt(s, db, str(db.partner.get("lines", {}).get("called_up", "Your name is called."))) + golden, [{"label": "Walk to the mic", "primary": true, "cb": func(): _goto_minute()}])
 
 
 func _not_selected() -> void:
@@ -163,7 +169,7 @@ func _confirm_minute() -> void:
 	var a := SetRules.analyze(s, db, minute, 60, KillTonyRules.VENUE_ID)
 	var body := "Your prepared minute: %d joke(s), %ds (core %ds)." % [int(a["count"]), int(a["seconds"]), int(a["core_seconds"])]
 	for w in a["warnings"]:
-		body += "\n⚠ " + str(w)
+		body += "\n" + str(w)
 	body += "\n\nGo past the minute and the band plays you off."
 	var opts: Array = [{"label": "Do the prepared minute", "cb": func(): _choose_set(SetRules.KT_MINUTE_ID), "enabled": not minute.is_empty()}]
 	var main := SetRules.jokes_in(s, SetRules.DEFAULT_ID)
@@ -190,18 +196,14 @@ func _start_set() -> void:
 		_confirm_minute()
 		return
 	sim = GameSim.build_sim(s, db, ctx)
-	caption.text = "Kill Tony · your minute"
-	runner = PerformanceRunner.new().setup(sim)
-	runner.anchor_left = 0.5
-	runner.anchor_right = 0.5
-	runner.anchor_top = 1.0
-	runner.anchor_bottom = 1.0
-	runner.offset_left = -560
-	runner.offset_right = 560
-	runner.offset_top = -250
-	runner.offset_bottom = -20
-	ui.root.add_child(runner)
+	Sfx.play_music("room_loop")
+	caption.visible = false
+	ui.subtitle_label.visible = false
+	_kitten = false
+	runner = PerformanceRunner.new().setup(sim, "Kill Tony", GameSim.fmt(s, db, str(db.partner.get("lines", {}).get("minute_intro", "One minute. The room goes quiet."))))
 	runner.reacted.connect(_on_reacted)
+	runner.shot_wanted.connect(_on_shot)
+	ui.root.add_child(runner)
 	runner.finished.connect(_on_set_finished)
 
 
@@ -212,30 +214,39 @@ func _on_reacted(res: Dictionary) -> void:
 	if score >= 65.0:
 		art.redban_cue = 1.0
 	if score >= 80.0:
-		Sfx.play("applause")
 		art.band_cue = 1.0
-	elif score >= 65.0:
-		Sfx.play("big_laugh")
-	elif score >= 45.0:
-		Sfx.play("laugh")
-	else:
-		Sfx.play("silence")
-	# Quick cut to the panel's reaction, then back to the mic.
-	if not GameSettings.reduced_motion():
-		_frame("panel")
-		await get_tree().create_timer(0.9).timeout
-		if is_instance_valid(sim) and not sim.ended:
-			_frame("set")
+	Sfx.play_response(str(res.get("response", "silence")))
 	if sim.played_off:
+		await get_tree().create_timer(0.8).timeout
+		Sfx.play("bear")
+		await get_tree().create_timer(0.7).timeout
 		Sfx.play("playoff")
 		art.band_cue = 1.0
 		_frame("band")
+	elif not _kitten and sim.elapsed >= sim.slot_seconds:
+		_kitten = true
+		await get_tree().create_timer(0.6).timeout
+		Sfx.play("kitten")
+		ui.toast(str(db.partner.get("lines", {}).get("kitten", "That's your minute.")))
+
+
+## The runner asks for generic shots. Here "crowd" usually means the panel:
+## they are the audience that counts.
+func _on_shot(id: String) -> void:
+	if id == "crowd" and sim.heckle.is_empty() and not sim.played_off:
+		_frame("panel" if sim.results.size() % 2 == 1 else "crowd")
+	elif not sim.played_off:
+		_frame(id)
 
 
 func _on_set_finished(summary: Dictionary) -> void:
 	var ctx: Dictionary = night.get("perf", {})
 	var review := KillTonyRules.regular_review(s, db, summary["results"])
-	GameSim.apply_performance(s, db, ctx, summary, false)
+	var before := ResultsPanel.snapshot(s)
+	var applied := GameSim.apply_performance(s, db, ctx, summary, false)
+	caption.visible = true
+	ui.subtitle_label.visible = true
+	Sfx.play_music("band_loop")
 	night["set_score"] = float(summary["score"])
 	night["set_tier"] = str(summary["tier_label"])
 	night["suggestions"] = summary["suggestions"]
@@ -253,10 +264,11 @@ func _on_set_finished(summary: Dictionary) -> void:
 	night["answers"] = []
 	night["tones"] = []
 	_save_phase("interview")
-	var played_off := " The band played you off." if bool(summary.get("played_off", false)) else ""
 	if review != "":
 		line += "\n\n" + review
-	ui.dialog("The panel", "%s  ·  %d/100.%s\n\n%s" % [summary["tier_label"], int(float(summary["score"])), played_off, line], [{"label": "%s waves you over to talk" % db.character_name("partner_host"), "cb": func(): _interview()}])
+	ui.open(ResultsPanel.new().setup(summary, applied, ResultsPanel.diff(s, before), [], "Hear what the panel thinks", func():
+		ui.close_all()
+		ui.dialog("The panel", line, [{"label": "%s waves you over to talk" % db.character_name("partner_host"), "cb": func(): _interview()}])), 1160, false)
 
 
 # --- Interview --------------------------------------------------------------
@@ -309,11 +321,11 @@ func _rewards() -> void:
 	var iv := minf(100.0, KillTonyRules.interview_score(db, night.get("answers", [])) + PerkRules.fx(s, db, "interview"))
 	var set_score := float(night.get("set_score", 0.0))
 	var out := KillTonyRules.resolve_rewards(s, db, int(night["day"]), set_score, iv)
-	var body := "Set: %d/100 (%s) · Interview: %d/100\n" % [int(set_score), night.get("set_tier", ""), int(iv)]
+	var body := "Set %d/100 (%s), interview %d/100.\n" % [int(set_score), night.get("set_tier", ""), int(iv)]
 	if out.is_empty():
 		body += "\n(Already resolved.)"
 	for o in out:
-		body += "\n• %s: %s" % [o["label"], o["text"]]
+		body += "\n%s: %s" % [o["label"], o["text"]]
 	for sg in night.get("suggestions", []):
 		body += "\n\nPanel note: " + str(sg)
 	Sfx.play("applause")
@@ -365,7 +377,7 @@ func _panel_step() -> void:
 	var i: int = int(night["idx"])
 	if str(night["step"]) == "intro":
 		_frame("panel")
-		caption.text = "Kill Tony · you're on the panel"
+		caption.text = "You're on the panel"
 		ui.dialog("Panel guest", GameSim.fmt(s, db, str(db.partner.get("lines", {}).get("panel_intro", ""))), [{"label": "Pull the first name", "cb": func():
 			_panel_save("walkup")
 			_panel_step()}])

@@ -28,7 +28,7 @@ static func look_from(colors: Dictionary, appearance: Dictionary = {}) -> Dictio
 
 
 static func npc_look(color_hex: String, female: bool, seed_value: int) -> Dictionary:
-	var skins: Array = ["#f1d2b6", "#d9a77f", "#b07a52", "#7d4f32", "#e0b090"]
+	var skins: Array = ["#e2b994", "#d9a77f", "#b07a52", "#7d4f32", "#dba985"]
 	var hairs: Array = ["#1d1a18", "#5a3a22", "#a8743d", "#2a2420", "#b8b8b8"]
 	var base := Color(color_hex)
 	return {

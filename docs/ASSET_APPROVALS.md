@@ -5,23 +5,24 @@ architectural drawing or third-party asset is used.
 
 | Asset | Status | Source |
 |---|---|---|
-| Characters (player, NPCs, panel, band) | Placeholder | 3D: Quaternius base bodies, animations and hairstyles (below) in `Character3D`, with the outfit painted on by a shader in each look's colors. 2D screens (creator, interiors, title) still use `CharacterArt`. Both read the same `look` data. |
-| Crowds | Placeholder | Instanced capsule-and-head silhouettes (`Crowd3D`) |
+| Characters (player, NPCs, panel, band) | Placeholder | 3D: Quaternius base bodies, animations and hairstyles (below) in `Character3D`, with the outfit painted on by a shader in each look's colors. `Portrait` renders the same figures for menus. |
+| Crowds | Placeholder | Instanced people baked from the Quaternius bodies (`Crowd3D`) |
 | District (buildings, street, props, street life) | Placeholder | 3D, built in code (`District3D`) from the layout in `data/venues/locations.json`; textured with Poly Haven surfaces; street furniture from Poly Haven models (below) |
 | Comedy Mothership exterior | Placeholder, **original saucer-marquee design**, not the real building. Deliberately clean and upscale (satin panels, metal fins, glass lobby); early-career clubs like the Rusty Spur and the Cellar keep grimy textures | `District3D._build_mothership` |
-| Title screen backdrop | Placeholder | `TitleBackdrop` |
-| Interiors | Placeholder | Drawn in code (`LocationPanel.InteriorArt`) |
+| Title screen | Placeholder | The dive-bar stage from `Stage3D` |
+| Interiors | Placeholder | 3D rooms, built in code (`Interior3D`) |
 | Club / road / theater / arena stages | Placeholder | 3D, built in code (`Stage3D`: dive, lantern, cellar, secret, road club, theater, arena) |
 | Street NPC figures | Placeholder | `Character3D`, driven by the hidden `StreetNpc` logic node |
 | Kill Tony stage | Placeholder 3D blockout, **not architecturally accurate** | `KtStage3D` + `data/partner/kill_tony_stage_layout.json` (incl. `cameras_3d`) |
-| Show logo / signage | Placeholder text only (`logo_asset` empty) | `data/partner/partner_content.json` |
+| Show logo / signage | Placeholder text only (`logo_asset` empty). The stage sign spells "KILL TONY" in a stock font; it is not the show's logo | `data/partner/partner_content.json` |
 | Panel members, host, band | Placeholder figures and names | `data/partner/partner_content.json` |
 | "Redban" name and lines | Pending partner review | `data/partner/partner_content.json` |
 | Comedy Mothership name | Used as a location label per project spec; exterior is fictional | `data/venues/locations.json` |
-| SFX (laughs, applause, stings) | Original procedural placeholders | `scripts/core/sfx.gd` |
-| Music (band loop, street bed) | Original procedural placeholders | `scripts/core/sfx.gd` |
+| SFX (laughs, applause, stings) | Original, synthesized for this project | `tools/make_sounds.py` → `assets/audio/` |
+| Music (band loop, street and room beds) | Original, synthesized for this project | `tools/make_sounds.py` → `assets/audio/` |
+| UI icons | Original | `assets/ui/icons/` |
 | Joke text | Original, written for this project | `data/material/components.json` |
-| Font | Godot default font, plus DejaVu Sans as a symbol fallback (Bitstream Vera/DejaVu license, free for commercial use) | engine; `assets/fonts/DejaVuSans.ttf` |
+| Fonts | Anton (titles), Barlow (text) and Patrick Hand (jokes), all SIL Open Font License, plus DejaVu Sans as a symbol fallback (Bitstream Vera/DejaVu license, free for commercial use) | engine; `assets/fonts/DejaVuSans.ttf` |
 | Icon | Original placeholder | `icon.svg` |
 
 ## Poly Haven textures (CC0)

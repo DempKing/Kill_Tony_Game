@@ -408,3 +408,10 @@ func _aim_bone(bone: int, from: Vector3, to: Vector3) -> void:
 	var q := Quaternion(from.normalized(), to.normalized())
 	g.basis = Basis(q) * g.basis
 	_skel.set_bone_global_pose(bone, g)
+
+
+## Smaller name tags for close-up rooms.
+func set_tag_scale(k: float) -> void:
+	if _label != null:
+		_label.pixel_size = 0.01 * k
+		_label.position.y = 2.02

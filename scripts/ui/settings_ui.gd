@@ -18,20 +18,21 @@ func _build() -> void:
 	UiKit.clear(self)
 	var v: Dictionary = GameSettings.values
 	add_child(UiKit.title("Settings"))
+	theme = GameSettings.theme
 	# Display.
 	var row := UiKit.hbox(6)
-	row.add_child(UiKit.label("Window:", 18, UiKit.C_TEXT, false))
+	row.add_child(UiKit.label("Window", 18, UiKit.C_TEXT, false))
 	var modes: Array = [["windowed", "In page"], ["fullscreen", "Fullscreen"]] if OS.has_feature("web") else [["windowed", "Windowed"], ["fullscreen", "Fullscreen"], ["exclusive", "Exclusive fullscreen"]]
 	for m in modes:
 		var mid: String = m[0]
-		row.add_child(UiKit.button(("● " if str(v["window_mode"]) == mid else "○ ") + str(m[1]), func(): _apply_setting("window_mode", mid)))
+		row.add_child(UiKit.option(str(m[1]), str(v["window_mode"]) == mid, func(): _apply_setting("window_mode", mid)))
 	add_child(row)
 	var row2 := UiKit.hbox(6)
-	row2.add_child(UiKit.label("Resolution:", 18, UiKit.C_TEXT, false))
+	row2.add_child(UiKit.label("Resolution", 18, UiKit.C_TEXT, false))
 	for i in range(GameSettings.RESOLUTIONS.size()):
 		var r: Vector2i = GameSettings.RESOLUTIONS[i]
 		var idx := i
-		row2.add_child(UiKit.button(("● " if int(v["resolution"]) == i else "○ ") + "%dx%d" % [r.x, r.y], func(): _apply_setting("resolution", idx)))
+		row2.add_child(UiKit.option("%d × %d" % [r.x, r.y], int(v["resolution"]) == i, func(): _apply_setting("resolution", idx)))
 	if not OS.has_feature("web"):
 		add_child(row2)
 	# Audio.
@@ -55,24 +56,32 @@ func _build() -> void:
 		add_child(h)
 	# Accessibility.
 	var row3 := UiKit.hbox(6)
-	row3.add_child(UiKit.label("Text size:", 18, UiKit.C_TEXT, false))
+	row3.add_child(UiKit.label("Text size", 18, UiKit.C_TEXT, false))
 	for ts in [0.85, 1.0, 1.2, 1.4]:
 		var tsv: float = ts
-		row3.add_child(UiKit.button(("● " if absf(float(v["text_scale"]) - tsv) < 0.01 else "○ ") + "%d%%" % int(tsv * 100), func(): _apply_setting("text_scale", tsv)))
+		row3.add_child(UiKit.option("%d%%" % int(tsv * 100), absf(float(v["text_scale"]) - tsv) < 0.01, func(): _apply_setting("text_scale", tsv)))
 	add_child(row3)
-	add_child(UiKit.button(("☑" if bool(v["reduced_motion"]) else "☐") + " Reduced motion (no camera pans, bobbing or flashing signs)", func(): _apply_setting("reduced_motion", not bool(GameSettings.values["reduced_motion"]))))
-	add_child(UiKit.button(("☑" if bool(v["subtitles"]) else "☐") + " Subtitles for important sounds", func(): _apply_setting("subtitles", not bool(GameSettings.values["subtitles"]))))
-	add_child(UiKit.label("Dialogue choices are never timed. The game pauses whenever a menu is open.", 16, UiKit.C_DIM))
+	add_child(UiKit.option("Reduced motion: no camera moves, bobbing or flashing signs", bool(v["reduced_motion"]), func(): _apply_setting("reduced_motion", not bool(GameSettings.values["reduced_motion"]))))
+	add_child(UiKit.option("Captions for important sounds", bool(v["subtitles"]), func(): _apply_setting("subtitles", not bool(GameSettings.values["subtitles"]))))
+	var row4 := UiKit.hbox(6)
+	row4.add_child(UiKit.label("Punchline timing", 18, UiKit.C_TEXT, false))
+	for m in [["timed", "Normal"], ["relaxed", "Relaxed"], ["auto", "Automatic"]]:
+		var tid: String = m[0]
+		row4.add_child(UiKit.option(str(m[1]), str(v["timing"]) == tid, func(): _apply_setting("timing", tid)))
+	add_child(row4)
+	add_child(UiKit.label("On stage you press a key on the beat to land each punchline. Relaxed slows the marker and widens the zone. Automatic does it for you with good timing. Nothing else in the game is timed.", 16, UiKit.C_DIM))
 	# Key remapping.
-	add_child(UiKit.label("KEYBOARD (controller buttons are fixed: A interact, Y journal, X phone, RB wait, Start menu, D-pad / left stick move)", 17, UiKit.C_ACCENT))
+	add_child(UiKit.label("Keyboard. Controller buttons are fixed: A interact, Y journal, X phone, RB wait, Start menu.", 17, UiKit.C_ACCENT))
 	_wait_label = UiKit.label("", 18, UiKit.C_WARN)
 	add_child(_wait_label)
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 6
+	grid.add_theme_constant_override("h_separation", 14)
+	grid.add_theme_constant_override("v_separation", 6)
 	for a in GameSettings.ACTIONS:
 		var aid: String = a
 		grid.add_child(UiKit.label(str(GameSettings.ACTIONS[a][0]), 17, UiKit.C_TEXT, false))
-		grid.add_child(UiKit.button("[%s]  change" % GameSettings.key_label(aid), func(): _start_rebind(aid)))
+		grid.add_child(UiKit.button(GameSettings.key_label(aid), func(): _start_rebind(aid)))
 	add_child(grid)
 	add_child(UiKit.button("Reset key bindings", func():
 		GameSettings.reset_bindings()

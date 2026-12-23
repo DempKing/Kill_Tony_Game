@@ -1,64 +1,81 @@
 extends Control
-## Title screen: new game, continue, load, settings, quit.
+## Title screen: an empty mic in a full room, and the menu.
 
 var ui: UiLayer
 var _menu: VBoxContainer
+var _stage: Stage3D
 
 
 func _ready() -> void:
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	theme = GameSettings.theme
-	var bg := ColorRect.new()
-	bg.color = Color("#0d0b16")
-	bg.set_anchors_preset(Control.PRESET_FULL_RECT)
-	add_child(bg)
-	add_child(TitleBackdrop.new())
-	var center := CenterContainer.new()
-	center.set_anchors_preset(Control.PRESET_FULL_RECT)
-	center.offset_bottom = -200
-	center.offset_right = -760
-	add_child(center)
-	var card := PanelContainer.new()
-	var sb := StyleBoxFlat.new()
-	sb.bg_color = Color(0.04, 0.03, 0.08, 0.78)
-	sb.border_color = Color("#b88cff")
-	sb.set_border_width_all(2)
-	sb.set_corner_radius_all(12)
-	sb.set_content_margin_all(26)
-	card.add_theme_stylebox_override("panel", sb)
-	center.add_child(card)
-	_menu = UiKit.vbox(12)
-	_menu.custom_minimum_size = Vector2(520, 0)
-	card.add_child(_menu)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_stage = Stage3D.new()
+	_stage.stage = {"style": "dive", "sign": "", "backdrop": "#2a1a10", "light": "#ffcf8a", "floor": "#1a1008"}
+	_stage.show_performer = false
+	_stage.show_light = false
+	_stage.audience_size = 34
+	_stage.reduced = GameSettings.reduced_motion()
+	add_child(_stage)
+	_stage.shot("title", true)
+	var fade := TextureRect.new()
+	var g := Gradient.new()
+	g.set_color(0, Color(0.03, 0.02, 0.02, 0.92))
+	g.set_color(1, Color(0.03, 0.02, 0.02, 0.0))
+	var gt := GradientTexture2D.new()
+	gt.gradient = g
+	gt.width = 256
+	gt.height = 4
+	fade.texture = gt
+	fade.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fade.anchor_bottom = 1.0
+	fade.anchor_right = 0.62
+	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(fade)
+	_menu = UiKit.vbox(10)
+	_menu.anchor_bottom = 1.0
+	_menu.offset_left = 90
+	_menu.offset_right = 560
+	_menu.offset_top = 60
+	_menu.offset_bottom = -50
+	_menu.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(_menu)
 	ui = UiLayer.new()
 	add_child(ui)
 	_build()
+	Sfx.play_music("room_loop")
 	if not Game.db.errors.is_empty():
 		ui.info("Content warnings", "Some content failed validation:\n" + "\n".join(PackedStringArray(Game.db.errors.slice(0, 8))))
 
 
 func _build() -> void:
 	UiKit.clear(_menu)
-	var t := UiKit.label(ProjectSettings.get_setting("application/config/name", "Kill Tony: The Game"), 52, UiKit.C_ACCENT, false)
-	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_menu.add_child(t)
-	var sub := UiKit.label("A comedy career and life simulation · Austin, Texas", 20, UiKit.C_DIM, false)
-	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_menu.add_child(sub)
-	_menu.add_child(UiKit.spacer(20))
+	var full: String = str(ProjectSettings.get_setting("application/config/name", "Kill Tony: The Game"))
+	var bits := full.split(":")
+	var t := UiKit.title(str(bits[0]).strip_edges().to_upper(), 132)
+	t.add_theme_constant_override("line_spacing", -20)
+	var head := UiKit.vbox(-34)
+	head.add_child(t)
+	_menu.add_child(head)
+	if bits.size() > 1:
+		head.add_child(UiKit.title(str(bits[1]).strip_edges().to_upper(), 46, UiKit.C_ACCENT))
+	_menu.add_child(UiKit.label("A comedy career in Austin, Texas. One bus ticket, one bad joke, one minute.", 21, UiKit.C_TEXT))
+	_menu.add_child(UiKit.spacer(18))
 	var latest: String = SaveManager.latest_slot()
 	if latest != "":
-		_menu.add_child(UiKit.button("Continue  (%s)" % SaveManager.slot_info(latest).get("summary", latest), func(): _load(latest)))
-	_menu.add_child(UiKit.button("New career", func(): Game.goto(Game.SCENE_CREATE)))
-	_menu.add_child(UiKit.button("Load", func(): ui.open(SaveUI.new().setup(ui, false), 760)))
-	_menu.add_child(UiKit.button("Settings", func(): ui.open(SettingsUI.new().setup(ui), 860)))
-	if not OS.has_feature("web"):
-		_menu.add_child(UiKit.button("Quit", func(): get_tree().quit()))
+		_menu.add_child(UiKit.primary("Continue", func(): _load(latest)))
+		_menu.add_child(UiKit.label(str(SaveManager.slot_info(latest).get("summary", latest)), 17, UiKit.C_DIM))
+		_menu.add_child(UiKit.with_icon(UiKit.button("New career", func(): Game.goto(Game.SCENE_CREATE)), "bus"))
 	else:
-		_menu.add_child(UiKit.label("Browser version: progress saves automatically in this browser. Click the game once to enable sound.", 15, UiKit.C_DIM))
-	_menu.add_child(UiKit.spacer(20))
-	var note := UiKit.label("Prototype build. All art, audio and characters shown are original placeholders pending partner approval. Platform: %s." % PlatformService.platform_name(), 15, UiKit.C_DIM)
-	_menu.add_child(note)
+		_menu.add_child(UiKit.primary("New career", func(): Game.goto(Game.SCENE_CREATE)))
+	_menu.add_child(UiKit.with_icon(UiKit.button("Load", func(): ui.open(SaveUI.new().setup(ui, false), 860)), "save"))
+	_menu.add_child(UiKit.with_icon(UiKit.button("Settings", func(): ui.open(SettingsUI.new().setup(ui), 940)), "gear"))
+	if not OS.has_feature("web"):
+		_menu.add_child(UiKit.with_icon(UiKit.button("Quit", func(): get_tree().quit()), "door"))
+	else:
+		_menu.add_child(UiKit.label("Progress saves automatically in this browser. Click the game once to turn on sound.", 16, UiKit.C_DIM))
+	_menu.add_child(UiKit.spacer(14))
+	_menu.add_child(UiKit.label("Prototype. Art, audio and characters are placeholders pending partner approval.", 15, UiKit.C_DIM))
 	UiKit.focus_first(_menu)
 
 

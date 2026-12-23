@@ -16,7 +16,7 @@ func setup(p_ui: UiLayer, start_tab: String = "jokes") -> JournalUI:
 	ui = p_ui
 	tab = start_tab
 	add_theme_constant_override("separation", 10)
-	custom_minimum_size = Vector2(1080, 640)
+	custom_minimum_size = Vector2(1130, 640)
 	_build()
 	return self
 
@@ -25,20 +25,14 @@ func _build() -> void:
 	UiKit.clear(self)
 	var s: GameState = Game.state
 	var db: ContentDB = Game.db
-	var book_names: Array = []
-	for b in s.books:
-		book_names.append(str(db.books.get(str(b), {}).get("name", b)))
-	add_child(UiKit.title("Joke Journal"))
-	add_child(UiKit.label("Works in progress: %d / %d  ·  Finished archive: unlimited  ·  Books: %s" % [JokeRules.wip_count(s), s.book_capacity(db), ", ".join(PackedStringArray(book_names))], 18, UiKit.C_DIM))
-	var tabs := UiKit.hbox(6)
-	for t in [["jokes", "Jokes"], ["build", "Build / Rewrite"], ["material", "Material"], ["sets", "Sets"], ["notes", "Performance notes"], ["shelf", "Shelf"]]:
-		var tid: String = t[0]
-		var b := UiKit.button(("▶ " if tab == tid else "") + str(t[1]), func(): _switch(tid))
-		tabs.add_child(b)
-	add_child(tabs)
-	var sc := UiKit.scroll(520)
+	var head := UiKit.hbox(16)
+	add_child(head)
+	head.add_child(UiKit.title("Joke journal"))
+	head.add_child(UiKit.chip("%d of %d in progress" % [JokeRules.wip_count(s), s.book_capacity(db)], UiKit.C_WARN, "pen"))
+	add_child(UiKit.tabs([["jokes", "Jokes", "book"], ["build", "Write", "pen"], ["material", "Material", "bag"], ["sets", "Sets", "mic"], ["notes", "Past shows", "chart"], ["shelf", "Shelf", "trophy"]], tab, _switch))
+	var sc := UiKit.scroll(560)
 	add_child(sc)
-	_content = UiKit.vbox(8)
+	_content = UiKit.vbox(12)
 	_content.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(_content)
 	match tab:
@@ -59,51 +53,102 @@ func _switch(t: String) -> void:
 	UiKit.focus_first(self)
 
 
+func _grid(columns: int) -> GridContainer:
+	var g := GridContainer.new()
+	g.columns = columns
+	g.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	g.add_theme_constant_override("h_separation", 14)
+	g.add_theme_constant_override("v_separation", 14)
+	return g
+
+
 func _build_jokes() -> void:
 	var s: GameState = Game.state
 	var db: ContentDB = Game.db
-	_content.add_child(UiKit.button("+ Start a new joke", func(): _start_new(), JokeRules.can_add_wip(s, db), "Limited by your active book's capacity."))
+	var room := JokeRules.can_add_wip(s, db)
+	var nb := UiKit.with_icon(UiKit.button("Start a new joke", func(): _start_new(), room, "Your notebook is full. Finish a joke or get a bigger book."), "plus")
+	nb.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	_content.add_child(nb)
 	for status in ["wip", "complete"]:
-		_content.add_child(UiKit.label("WORKS IN PROGRESS" if status == "wip" else "FINISHED ARCHIVE", 20, UiKit.C_ACCENT))
-		var any := false
+		_content.add_child(UiKit.heading("Works in progress" if status == "wip" else "Finished"))
+		var g := _grid(2)
 		for jid in s.jokes:
 			var j: Dictionary = s.jokes[jid]
-			if str(j.get("status", "wip")) != status:
-				continue
-			any = true
-			_content.add_child(_joke_card(jid, j))
-		if not any:
-			_content.add_child(UiKit.label("(none)", 18, UiKit.C_DIM))
+			if str(j.get("status", "wip")) == status:
+				g.add_child(_joke_card(jid, j))
+		if g.get_child_count() == 0:
+			g.free()
+			_content.add_child(UiKit.label("Nothing here yet.", 18, UiKit.C_DIM))
+		else:
+			if g.get_child_count() == 1:
+				g.add_child(UiKit.grow(Control.new()))
+			_content.add_child(g)
+
+
+## A stat on paper: small word, meter, number.
+func _paper_stat(word: String, value: int, col: Color) -> Control:
+	var h := UiKit.hbox(6)
+	h.add_child(UiKit.label(word, 15, UiKit.C_INK_DIM, false))
+	var m := UiKit.meter(value / 100.0, col, 64, 7)
+	m.track = Color(0, 0, 0, 0.13)
+	h.add_child(m)
+	h.add_child(UiKit.bold(str(value), 15, UiKit.C_INK))
+	return h
 
 
 func _joke_card(jid: String, j: Dictionary) -> Control:
 	var db: ContentDB = Game.db
-	var p := PanelContainer.new()
-	var v := UiKit.vbox(4)
+	var p := UiKit.paper()
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := UiKit.vbox(5)
 	p.add_child(v)
 	var st := JokeRules.status_of(db, j)
 	var rev := JokeRules.current_revision(j)
-	v.add_child(UiKit.label("%s  ·  rev %d  ·  %s  ·  %ds  ·  quality %d  ·  familiarity %d  ·  tested %dx" % [j["title"], int(rev.get("rev", 1)), JokeRules.STATUS_LABEL.get(st, st), JokeRules.seconds_of(db, j), int(JokeRules.quality_of(db, j)), int(j.get("familiarity", 0)), int(j.get("test_count", 0))], 19))
 	var parts: Dictionary = rev.get("parts", {})
-	for part in JokeRules.PART_ORDER:
+	var top := UiKit.hbox(8)
+	v.add_child(top)
+	var t := UiKit.hand(str(j["title"]), 28, UiKit.C_INK, false)
+	t.clip_text = true
+	top.add_child(UiKit.grow(t))
+	if st != "coherent":
+		top.add_child(UiKit.bold(str(JokeRules.STATUS_LABEL.get(st, st)), 16, Color("#a32a1c")))
+	top.add_child(UiKit.bold("%ds" % JokeRules.seconds_of(db, j), 17, UiKit.C_INK_DIM))
+	for part in ["setup", "punchline"]:
 		if parts.has(part):
-			v.add_child(UiKit.label("   %s: %s" % [str(part).replace("_", "-").capitalize(), db.component(str(parts[part])).get("text", "")], 17, UiKit.C_DIM))
-	if str(j.get("notes", "")) != "":
-		v.add_child(UiKit.label("   Notes: " + str(j["notes"]), 17, UiKit.C_WARN))
+			v.add_child(UiKit.label(str(db.component(str(parts[part])).get("text", "")), 17, UiKit.C_INK if part == "punchline" else UiKit.C_INK_DIM))
+	var extras: Array = []
+	for part in ["tag", "act_out", "callback"]:
+		if parts.has(part):
+			extras.append(str(part).replace("_", "-"))
+	var info := "Draft %d" % int(rev.get("rev", 1))
+	if not extras.is_empty():
+		info += ", with %s" % " and ".join(PackedStringArray(extras))
+	var tested := int(j.get("test_count", 0))
+	info += ", never performed" if tested == 0 else ", performed %d time%s" % [tested, "" if tested == 1 else "s"]
 	var hist: Array = j.get("history", [])
 	if not hist.is_empty():
 		var last: Dictionary = hist.back()
-		v.add_child(UiKit.label("   Last performed: rev %d at %s, score %d (%s)" % [int(last["rev"]), Game.db.venues.get(str(last["venue"]), {}).get("name", last["venue"]), int(float(last["score"])), str(last["response"]).replace("_", " ")], 17))
+		info += ". Last time: %d at %s" % [int(float(last["score"])), db.venues.get(str(last["venue"]), {}).get("name", last["venue"])]
+	v.add_child(UiKit.label(info + ".", 15, UiKit.C_INK_DIM))
+	if str(j.get("notes", "")) != "":
+		v.add_child(UiKit.hand("Note: " + str(j["notes"]), 19, Color("#8a3b12")))
 	var fb: Array = j.get("feedback", [])
 	if not fb.is_empty():
-		v.add_child(UiKit.label("   Feedback: " + str(fb.back()), 17, UiKit.C_WARN))
+		v.add_child(UiKit.label(str(fb.back()), 15, Color("#8a3b12")))
+	var fill := Control.new()
+	fill.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	v.add_child(fill)
+	var stats := UiKit.hbox(18)
+	stats.add_child(_paper_stat("Writing", int(JokeRules.quality_of(db, j)), Color("#b5782a")))
+	stats.add_child(_paper_stat("Rehearsed", int(j.get("familiarity", 0)), Color("#3f7a52")))
+	v.add_child(stats)
 	var row := UiKit.hbox(6)
-	row.add_child(UiKit.button("Rewrite", func(): _start_edit(jid)))
-	if str(j["status"]) == "wip":
-		row.add_child(UiKit.button("Move to finished archive", func(): _set_status(jid, "complete")))
-	else:
-		row.add_child(UiKit.button("Reopen for work", func(): _set_status(jid, "wip")))
-	row.add_child(UiKit.button("Title & notes", func(): _edit_notes(jid)))
+	var wip := str(j["status"]) == "wip"
+	for e in [["Rewrite", func(): _start_edit(jid)], ["Finish it" if wip else "Reopen", func(): _set_status(jid, "complete" if wip else "wip")], ["Title and notes", func(): _edit_notes(jid)]]:
+		var b := UiKit.button(str(e[0]), e[1])
+		b.theme_type_variation = "PaperButton"
+		b.add_theme_font_size_override("font_size", GameSettings.font_size(16))
+		row.add_child(b)
 	v.add_child(row)
 	return p
 
@@ -127,9 +172,9 @@ func _edit_notes(jid: String) -> void:
 	n.text = str(j.get("notes", ""))
 	n.custom_minimum_size = Vector2(600, 140)
 	v.add_child(n)
-	v.add_child(UiKit.label("Notes and titles are yours. Performance results come from game attributes (quality, compatibility, delivery, audience fit), not from reading your text.", 16, UiKit.C_DIM))
+	v.add_child(UiKit.label("Just for you. Titles and notes never change how a joke scores.", 16, UiKit.C_DIM))
 	var holder: Array = [null]
-	v.add_child(UiKit.button("Save", func():
+	v.add_child(UiKit.primary("Save", func():
 		JokeRules.rename(Game.state, jid, t.text, n.text)
 		ui.close(holder[0])
 		_build()))
@@ -157,8 +202,8 @@ func _build_editor() -> void:
 	var s: GameState = Game.state
 	var db: ContentDB = Game.db
 	var editing := _editing_id != ""
-	_content.add_child(UiKit.label(("Rewriting: " + _draft_title) if editing else "New joke", 22, UiKit.C_ACCENT))
-	_content.add_child(UiKit.label("Pick a premise, setup and punchline that belong together. Tags, act-outs and callbacks are optional extras you choose to use on stage. Compatibility comes from authored links between pieces; the game does not interpret your text.", 16, UiKit.C_DIM))
+	_content.add_child(UiKit.title(("Rewriting “%s”" % _draft_title) if editing else "New joke", 28, UiKit.C_ACCENT))
+	_content.add_child(UiKit.label("Pick a premise, a setup and a punchline that belong together. Tags, act-outs and callbacks are extras you can use on stage.", 18, UiKit.C_DIM))
 	if not editing:
 		var t := LineEdit.new()
 		t.placeholder_text = "Working title"
@@ -166,22 +211,27 @@ func _build_editor() -> void:
 		t.max_length = 60
 		t.text_changed.connect(func(x: String): _draft_title = x)
 		_content.add_child(t)
+	var cols := UiKit.hbox(20)
+	_content.add_child(cols)
+	var picks := UiKit.vbox(10)
+	picks.size_flags_stretch_ratio = 1.5
+	cols.add_child(UiKit.grow(picks))
 	for part in JokeRules.PART_ORDER:
-		var row := UiKit.hbox(8)
-		var lab := UiKit.label(str(part).replace("_", "-").capitalize() + ("" if JokeRules.REQUIRED.has(part) else " (optional)"), 18, UiKit.C_TEXT, false)
-		lab.custom_minimum_size = Vector2(190, 0)
-		row.add_child(lab)
+		var box := UiKit.vbox(3)
+		picks.add_child(box)
+		box.add_child(UiKit.bold(str(part).replace("_", "-").capitalize() + ("" if JokeRules.REQUIRED.has(part) else "  (optional)"), 17, UiKit.C_WARN if JokeRules.REQUIRED.has(part) else UiKit.C_DIM))
 		var ob := OptionButton.new()
 		ob.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		ob.clip_text = true
 		ob.add_theme_font_size_override("font_size", GameSettings.font_size(17))
-		ob.add_item("(none)")
+		ob.add_item("None")
 		ob.set_item_metadata(0, "")
 		var comps := JokeRules.components_of_type(s, db, part)
 		var sel := 0
 		for i in range(comps.size()):
 			var c: Dictionary = comps[i]
 			var fam_title: String = str(db.families.get(str(c["family"]), {}).get("title", ""))
-			ob.add_item("[%s] %s  (q%d, %ds)" % [fam_title, _short(str(c["text"]), 70), int(c["quality"]), int(c["seconds"])])
+			ob.add_item("%s: %s  (%d/10, %ds)" % [fam_title, _short(str(c["text"]), 74), int(c["quality"]), int(c["seconds"])])
 			ob.set_item_metadata(i + 1, str(c["id"]))
 			if str(_draft.get(part, "")) == str(c["id"]):
 				sel = i + 1
@@ -194,33 +244,51 @@ func _build_editor() -> void:
 			else:
 				_draft[part_c] = cid
 			_build())
-		row.add_child(ob)
-		_content.add_child(row)
+		box.add_child(ob)
+	# Live preview: the joke as it will read on stage.
 	var ev := JokeRules.evaluate(db, _draft)
 	var st: String = str(ev["status"])
-	var col := "#8ef0a0" if st == "coherent" else ("#ffd27a" if st == "weak" else "#ff8a8a")
-	var txt := "[b]Status:[/b] [color=%s]%s[/color]" % [col, JokeRules.STATUS_LABEL.get(st, st)]
+	var side := UiKit.vbox(10)
+	cols.add_child(UiKit.grow(side))
+	var pp := UiKit.paper()
+	side.add_child(pp)
+	var pv := UiKit.vbox(6)
+	pp.add_child(pv)
+	pv.add_child(UiKit.hand(_draft_title if _draft_title != "" else "Untitled", 27))
+	for part in ["setup", "punchline", "tag", "act_out", "callback"]:
+		if _draft.has(part):
+			pv.add_child(UiKit.label(str(db.component(str(_draft[part])).get("text", "")), 18, UiKit.C_INK if part != "setup" else UiKit.C_INK_DIM))
+	if not _draft.has("setup"):
+		pv.add_child(UiKit.label("The page is mostly a coffee ring so far.", 18, UiKit.C_INK_DIM))
+	var col := UiKit.HEX_GOOD if st == "coherent" else (UiKit.HEX_WARN if st == "weak" else UiKit.HEX_BAD)
+	var txt := "[b][color=%s]%s[/color][/b]" % [col, JokeRules.STATUS_LABEL.get(st, st)]
 	if st == "missing":
-		txt += "  (needs: %s)" % ", ".join(PackedStringArray(ev["missing"]))
+		txt += ". Still needs a %s." % " and a ".join(PackedStringArray(ev["missing"]))
 	for l in ev["links"]:
-		var lc := "#8ef0a0" if str(l["status"]) == "coherent" else ("#ffd27a" if str(l["status"]) == "weak" else "#ff8a8a")
-		txt += "\n  %s → %s: [color=%s]%s[/color]" % [l["a"], l["b"], lc, JokeRules.STATUS_LABEL.get(str(l["status"]), l["status"])]
+		if str(l["status"]) != "coherent":
+			txt += "\nThe %s and %s don't quite connect: [color=%s]%s[/color]" % [l["a"], l["b"], UiKit.HEX_WARN if str(l["status"]) == "weak" else UiKit.HEX_BAD, str(JokeRules.STATUS_LABEL.get(str(l["status"]), l["status"])).to_lower()]
 	var cb: String = str(_draft.get("callback", ""))
 	if cb != "":
-		txt += "\n  Callback needs an earlier joke about: %s" % db.families.get(str(db.component(cb).get("callback_ref", "")), {}).get("title", "?")
+		txt += "\nThe callback needs an earlier joke about %s." % str(db.families.get(str(db.component(cb).get("callback_ref", "")), {}).get("title", "?")).to_lower()
+	side.add_child(UiKit.rich(txt))
 	var polish := 0
 	if editing:
 		var cur := JokeRules.current_revision(s.jokes[_editing_id])
 		if cur.get("parts", {}) == JokeRules._clean_parts(_draft):
 			polish = int(cur.get("polish", 0))
-	txt += "\n[b]Estimated length:[/b] %ds (core %ds)  ·  [b]Quality:[/b] %d" % [JokeRules.seconds_of_parts(db, _draft), JokeRules.seconds_of_parts(db, _draft, false), int(JokeRules.quality_of_parts(db, _draft, polish))]
-	_content.add_child(UiKit.rich(txt))
+	var qual := int(JokeRules.quality_of_parts(db, _draft, polish))
+	var qr := UiKit.hbox(10)
+	qr.add_child(UiKit.label("Writing", 18, UiKit.C_DIM, false))
+	qr.add_child(UiKit.meter(qual / 100.0, UiKit.C_ACCENT, 170, 10))
+	qr.add_child(UiKit.bold(str(qual), 20))
+	qr.add_child(UiKit.icon_text("clock", "%ds" % JokeRules.seconds_of_parts(db, _draft), 18, UiKit.C_DIM))
+	side.add_child(qr)
 	var row2 := UiKit.hbox(8)
 	if editing:
-		row2.add_child(UiKit.button("Save as new revision", func(): _save_edit()))
+		row2.add_child(UiKit.primary("Save this draft", func(): _save_edit()))
 	else:
-		row2.add_child(UiKit.button("Write it into the journal", func(): _save_new(), JokeRules.can_add_wip(s, db), "No free work-in-progress slot."))
-	row2.add_child(UiKit.button("Back to jokes", func(): _switch("jokes")))
+		row2.add_child(UiKit.primary("Write it into the journal", func(): _save_new(), JokeRules.can_add_wip(s, db), "Your notebook is full."))
+	row2.add_child(UiKit.quiet("Back to jokes", func(): _switch("jokes")))
 	_content.add_child(row2)
 
 
@@ -247,7 +315,7 @@ func _save_edit() -> void:
 func _build_material() -> void:
 	var s: GameState = Game.state
 	var db: ContentDB = Game.db
-	_content.add_child(UiKit.label("Material comes from work, the street, people, writing sessions, and bombing. Money can't buy it.", 17, UiKit.C_DIM))
+	_content.add_child(UiKit.label("Material comes from work, the street, people, writing sessions, and bombing. Money can't buy it.", 18, UiKit.C_DIM))
 	for fam in db.families:
 		var pieces: Array = []
 		for cid in s.components:
@@ -257,9 +325,26 @@ func _build_material() -> void:
 		if pieces.is_empty():
 			continue
 		var total := db.family_components(fam).size()
-		_content.add_child(UiKit.label("%s  (%d/%d pieces)  ·  topics: %s" % [db.families[fam]["title"], pieces.size(), total, ", ".join(PackedStringArray(db.families[fam]["topics"]))], 20, UiKit.C_ACCENT))
+		var box := UiKit.inset()
+		_content.add_child(box)
+		var v := UiKit.vbox(5)
+		box.add_child(v)
+		var h := UiKit.hbox(10)
+		v.add_child(h)
+		h.add_child(UiKit.bold(str(db.families[fam]["title"]), 21, UiKit.C_WARN))
+		h.add_child(UiKit.meter(float(pieces.size()) / maxi(1, total), UiKit.C_ACCENT, 90, 8))
+		h.add_child(UiKit.label("%d of %d pieces" % [pieces.size(), total], 16, UiKit.C_DIM, false))
+		for tp in db.families[fam]["topics"]:
+			h.add_child(UiKit.chip(str(tp).replace("_", " ")))
 		for c in pieces:
-			_content.add_child(UiKit.label("   %s · q%d · orig %d · diff %d · %ds — %s" % [str(c["type"]).replace("_", "-"), int(c["quality"]), int(c["originality"]), int(c["difficulty"]), int(c["seconds"]), c["text"]], 17))
+			var r := UiKit.hbox(10)
+			var k := UiKit.bold(str(c["type"]).replace("_", "-").capitalize(), 16, UiKit.C_DIM)
+			k.custom_minimum_size.x = GameSettings.font_size(86)
+			k.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
+			r.add_child(k)
+			r.add_child(UiKit.grow(UiKit.label(str(c["text"]), 17)))
+			r.add_child(UiKit.label("%d/10, %ds" % [int(c["quality"]), int(c["seconds"])], 16, UiKit.C_DIM, false))
+			v.add_child(r)
 
 
 func _build_sets() -> void:
@@ -277,16 +362,27 @@ func _build_notes() -> void:
 	var s: GameState = Game.state
 	var db: ContentDB = Game.db
 	if s.performances.is_empty():
-		_content.add_child(UiKit.label("No performances yet. Notes from every set will appear here.", 18, UiKit.C_DIM))
+		_content.add_child(UiKit.label("No shows yet. Notes from every set will land here.", 18, UiKit.C_DIM))
 	for i in range(s.performances.size() - 1, maxi(-1, s.performances.size() - 11), -1):
 		var p: Dictionary = s.performances[i]
-		var line := "%s · %s · score %d (%s)" % [CalendarRules.describe_slot(int(p["day"]), int(p["block"])), db.venues.get(str(p["venue"]), {}).get("name", p["venue"]), int(float(p["score"])), str(p["tier"])]
-		_content.add_child(UiKit.label(line, 19, UiKit.C_ACCENT))
+		var box := UiKit.inset()
+		_content.add_child(box)
+		var h := UiKit.hbox(16)
+		box.add_child(h)
+		var sc := int(float(p["score"]))
+		var n := UiKit.title(str(sc), 36, UiKit.C_ACCENT if sc >= 65 else (UiKit.C_TEXT if sc >= 45 else UiKit.C_BAD))
+		n.custom_minimum_size.x = 56
+		h.add_child(n)
+		var v := UiKit.vbox(2)
+		h.add_child(UiKit.grow(v))
+		v.add_child(UiKit.bold(str(db.venues.get(str(p["venue"]), {}).get("name", p["venue"])), 19))
+		var bits: Array = []
 		for jr in p.get("jokes", []):
-			var title: String = str(s.jokes.get(str(jr["joke_id"]), {}).get("title", jr["joke_id"]))
-			_content.add_child(UiKit.label("   %s (rev %d): %d" % [title, int(jr["rev"]), int(float(jr["score"]))], 17))
+			bits.append("%s %d" % [s.jokes.get(str(jr["joke_id"]), {}).get("title", jr["joke_id"]), int(float(jr["score"]))])
+		v.add_child(UiKit.label(", ".join(PackedStringArray(bits)), 17, UiKit.C_DIM))
+		h.add_child(UiKit.label(CalendarRules.describe_slot(int(p["day"]), int(p["block"])), 16, UiKit.C_DIM, false))
 	_content.add_child(UiKit.spacer(10))
-	_content.add_child(UiKit.label("STYLE", 20, UiKit.C_ACCENT))
+	_content.add_child(UiKit.heading("Your style"))
 	_content.add_child(UiKit.label("Primary: %s. Secondary: %s." % [db.styles.get(str(s.player.get("style", "")), {}).get("name", "?"), db.styles.get(str(s.player.get("secondary_style", "")), {}).get("name", "none")], 18))
 	if int(s.stats.get("sets", 0)) >= 5:
 		var row := UiKit.hbox(4)
@@ -307,20 +403,20 @@ func _build_shelf() -> void:
 	var db: ContentDB = Game.db
 	for b in s.books:
 		var bk: Dictionary = db.books.get(str(b), {})
-		_content.add_child(UiKit.label("%s — holds %d works in progress" % [bk.get("name", b), int(bk.get("capacity", 3))], 20, UiKit.C_ACCENT))
-		_content.add_child(UiKit.label("   " + str(bk.get("desc", "")), 17, UiKit.C_DIM))
+		_content.add_child(UiKit.label("%s, holds %d works in progress" % [bk.get("name", b), int(bk.get("capacity", 3))], 20, UiKit.C_ACCENT))
+		_content.add_child(UiKit.label(str(bk.get("desc", "")), 17, UiKit.C_DIM))
 	_content.add_child(UiKit.label("Your active capacity is set by your biggest book. Finished jokes are archived forever; you never forget a joke because a notebook is small.", 17, UiKit.C_DIM))
 	_content.add_child(UiKit.spacer(10))
-	_content.add_child(UiKit.label("SOUVENIRS", 20, UiKit.C_ACCENT))
+	_content.add_child(UiKit.heading("Souvenirs"))
 	var any := false
 	if int(s.stats.get("sets", 0)) > 0:
-		_content.add_child(UiKit.label("• A drink ticket from your first open mic.", 18))
+		_content.add_child(UiKit.label("A drink ticket from your first open mic.", 18))
 		any = true
 	if int(s.kt.get("appearances", 0)) > 0:
-		_content.add_child(UiKit.label("• A slip of paper with your name on it, pulled from the bucket (%d appearance%s)." % [int(s.kt["appearances"]), "s" if int(s.kt["appearances"]) > 1 else ""], 18))
+		_content.add_child(UiKit.label("A slip of paper with your name on it, pulled from the bucket (%d appearance%s)." % [int(s.kt["appearances"]), "s" if int(s.kt["appearances"]) > 1 else ""], 18))
 		any = true
 	if bool(s.flags.get("secret_show_done", false)):
-		_content.add_child(UiKit.label("• A Secret Show wristband.", 18))
+		_content.add_child(UiKit.label("A Secret Show wristband.", 18))
 		any = true
 	if not any:
-		_content.add_child(UiKit.label("(Nothing yet. Go get some stories.)", 18, UiKit.C_DIM))
+		_content.add_child(UiKit.label("Nothing yet. Go get some stories.", 18, UiKit.C_DIM))

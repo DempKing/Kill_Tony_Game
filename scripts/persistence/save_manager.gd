@@ -25,7 +25,7 @@ func write_state(state: GameState, slot: String) -> bool:
 	var data := state.to_dict()
 	data["meta"] = {
 		"saved_at": Time.get_datetime_string_from_system(),
-		"summary": "%s · %s · $%d" % [str(state.player.get("stage_name", "")), CalendarRules.describe_slot(state.day, state.block), state.cash],
+		"summary": "%s, %s, $%d" % [str(state.player.get("stage_name", "")), CalendarRules.describe_slot(state.day, state.block), state.cash],
 	}
 	var path := slot_path(slot)
 	var text := JSON.stringify(data, "\t")

@@ -52,7 +52,7 @@ static func next_weekday(from_day: int, wd: int) -> int:
 
 
 static func describe(day: int, block: int) -> String:
-	return "%s (Day %d) · %s" % [day_name(day), day + 1, block_name(block)]
+	return "%s, %s" % [day_name(day), block_name(block).to_lower()]
 
 
 static func describe_slot(day: int, block: int) -> String:
