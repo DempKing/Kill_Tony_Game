@@ -6,7 +6,7 @@
     "venue_location": "mothership",
     "night_weekday": 0,
     "logo_asset": "",
-    "logo_placeholder_text": "KILL TONY  ·  placeholder signage"
+    "logo_placeholder_text": "KILL TONY"
   },
   "characters": {
     "partner_host": {
@@ -50,6 +50,8 @@
     }
   },
   "lines": {
+    "kitten": "A kitten meows. That's sixty seconds.",
+    "bear": "The bear roars. You are past your minute.",
     "bucket_intro": "Tony reaches into the bucket. Redban cues up a drop. The room gets loud. Names start getting pulled.",
     "called_up": "Tony squints at the slip. \"{stage}! Get up here!\" The crowd turns to look at you. Somebody yells, \"Look at {him}, {he}'s shaking!\" You have one minute.",
     "not_called": "Tony pulls the last name of the night. It isn't yours. The show goes on, and you watch every set like homework.",

@@ -98,7 +98,7 @@ func _refresh_out() -> void:
 	t += "\n[b]Platform[/b] %s" % PlatformService.platform_name()
 	t += "\n[b]Content errors[/b] %d" % Game.db.errors.size()
 	for e in Game.db.errors:
-		t += "\n  [color=#ff8a8a]%s[/color]" % str(e)
+		t += "\n  [color=#ff8573]%s[/color]" % str(e)
 	var br: Array = s.flags.get("last_performance_breakdown", [])
 	if not br.is_empty():
 		t += "\n[b]Last performance factors[/b]"

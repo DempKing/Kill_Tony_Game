@@ -12,6 +12,8 @@ var runner: PerformanceRunner
 var sim: PerformanceSim
 var caption: Label
 var route: Label
+var _strip: Control
+var _before: Dictionary = {}
 
 
 func _ready() -> void:
@@ -37,18 +39,17 @@ func _ready() -> void:
 	add_child(art)
 	ui = UiLayer.new()
 	add_child(ui)
-	var strip := ColorRect.new()
-	strip.color = Color(0, 0, 0, 0.65)
-	strip.set_anchors_preset(Control.PRESET_TOP_WIDE)
-	strip.offset_bottom = 92
-	ui.root.add_child(strip)
-	caption = UiKit.label("", 22, UiKit.C_ACCENT, false)
-	caption.position = Vector2(20, 12)
-	ui.root.add_child(caption)
-	route = UiKit.label("", 17, UiKit.C_WARN, false)
-	route.position = Vector2(20, 50)
-	ui.root.add_child(route)
-	ui.top_margin = 92
+	_strip = PanelContainer.new()
+	_strip.theme_type_variation = "HudPanel"
+	_strip.position = Vector2(22, 18)
+	ui.root.add_child(_strip)
+	ui.root.move_child(_strip, 0)
+	var sv := UiKit.vbox(2)
+	_strip.add_child(sv)
+	caption = UiKit.title("", 26)
+	sv.add_child(caption)
+	route = UiKit.label("", 18, UiKit.C_WARN, false)
+	sv.add_child(route)
 	Sfx.stop_music()
 	_resume()
 
@@ -77,13 +78,13 @@ func _set_phase(phase: String, leg: int = -1) -> void:
 func _update_header() -> void:
 	var leg := _leg()
 	var m := TourRules.market(db, str(leg["market"]))
-	caption.text = "%s · %s · %s" % [tour["title"], m.get("name", ""), CalendarRules.describe(s.day, s.block)]
+	caption.text = "%s: %s, %s" % [tour["title"], m.get("name", ""), CalendarRules.describe(s.day, s.block)]
 	var parts: Array = []
 	for i in range(tour["legs"].size()):
 		var lm := TourRules.market(db, str(tour["legs"][i]["market"]))
 		var nm: String = str(lm.get("name", "")).split(",")[0]
-		parts.append(("▶ " + nm.to_upper()) if i == _leg_i() else nm)
-	route.text = "Austin → " + " → ".join(PackedStringArray(parts)) + " → Austin    ·    Cash " + TourRules.money_text(s.cash) + "    ·    Energy %d" % s.energy
+		parts.append((nm + " (tonight)") if i == _leg_i() else nm)
+	route.text = "%s.   Cash %s,  energy %d" % [", ".join(PackedStringArray(parts)), TourRules.money_text(s.cash), s.energy]
 	var venue: Dictionary = db.venues.get(TourRules.venue_id(str(leg["market"]), str(leg["venue_type"])), {})
 	art.stage = venue.get("stage", {})
 	art.audience_size = clampi(int(leg["sold"]) / (40 if str(leg["venue_type"]) == "theater" else 5), 8, 60) if int(leg["sold"]) >= 0 else 20
@@ -133,7 +134,7 @@ func _arrive() -> void:
 		body += "\nYou're the opener tonight: short set, warm them up, don't overstay."
 	if ev != "":
 		body += "\n\n" + ev
-	ui.dialog("On the road · Night %d of %d" % [i + 1, tour["legs"].size()], body, [{"label": "Check the box office", "cb": func(): _sales()}])
+	ui.dialog("Night %d of %d" % [i + 1, tour["legs"].size()], body, [{"label": "Check the box office", "cb": func(): _sales()}])
 
 
 func _sales() -> void:
@@ -179,7 +180,7 @@ func _pick_set() -> void:
 	ed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sc.add_child(ed)
 	v.add_child(sc)
-	v.add_child(UiKit.button("Walk out on stage", func(): _start_show()))
+	v.add_child(UiKit.primary("Walk out on stage", func(): _start_show()))
 	ui.open(v, 1060, false)
 
 
@@ -209,49 +210,43 @@ func _start_show() -> void:
 	var missing := maxi(0, _min_jokes() - sim.queue.size())
 	sim.overrun_penalty += missing * float(TourRules.t(db, "thin_act_penalty_per_joke", 4.0))
 	art.light_on = false
-	runner = PerformanceRunner.new().setup(sim)
-	runner.anchor_left = 0.5
-	runner.anchor_right = 0.5
-	runner.anchor_top = 1.0
-	runner.anchor_bottom = 1.0
-	runner.offset_left = -560
-	runner.offset_right = 560
-	runner.offset_top = -250
-	runner.offset_bottom = -20
-	ui.root.add_child(runner)
+	_strip.visible = false
+	ui.subtitle_label.visible = false
+	_before = ResultsPanel.snapshot(s)
+	runner = PerformanceRunner.new().setup(sim, str(leg["venue_name"]))
 	runner.reacted.connect(_on_reacted)
+	runner.shot_wanted.connect(func(id: String): art.shot(id))
+	ui.root.add_child(runner)
 	runner.finished.connect(_on_finished.bind(ctx, missing))
 
 
 func _on_reacted(res: Dictionary) -> void:
 	var sc := float(res.get("score", 0))
 	art.reaction = clampf((sc - 40.0) / 40.0, -1.0, 1.0)
-	if sc >= 80.0:
-		Sfx.play("applause")
-	elif sc >= 65.0:
-		Sfx.play("big_laugh")
-	elif sc >= 45.0:
-		Sfx.play("laugh")
-	else:
-		Sfx.play("silence")
+	Sfx.play_response(str(res.get("response", "silence")))
 
 
 func _on_finished(summary: Dictionary, ctx: Dictionary, missing: int) -> void:
 	runner.queue_free()
 	runner = null
-	GameSim.apply_performance(s, db, ctx, summary, false)
+	_strip.visible = true
+	ui.subtitle_label.visible = true
+	art.shot("wide")
+	Sfx.play("clap" if float(summary["score"]) >= 45.0 else "silence")
+	var applied := GameSim.apply_performance(s, db, ctx, summary, false)
 	var st := TourRules.settle_leg(s, db, tour, _leg_i(), float(summary["score"]))
 	_set_phase("night")
 	Game.notify()
 	_update_header()
-	var body := "%s · %d/100\n" % [summary["tier_label"], int(float(summary["score"]))]
+	var extra: Array = []
 	if missing > 0:
-		body += "Your act ran thin: %d joke(s) short of a full set.\n" % missing
-	for sg in (summary["suggestions"] as Array).slice(0, 2):
-		body += "• %s\n" % str(sg)
-	body += "\nSETTLEMENT\n" + "\n".join(PackedStringArray(st.get("lines", [])))
+		extra.append("Your act ran thin: %d joke(s) short of a full set." % missing)
+	extra.append_array(st.get("lines", []))
 	var last: bool = _leg_i() >= tour["legs"].size() - 1
-	ui.dialog("After the show", body, [{"label": "Head home to Austin" if last else "Back to the %s" % ("hotel" if str(tour["lodging"]) == "hotel" else "motel"), "cb": func(): _night()}])
+	var go := "Head home to Austin" if last else "Back to the %s" % ("hotel" if str(tour["lodging"]) == "hotel" else "motel")
+	ui.open(ResultsPanel.new().setup(summary, applied, ResultsPanel.diff(s, _before), extra, go, func():
+		ui.close_all()
+		_night()), 1160, false)
 
 
 func _night() -> void:
@@ -286,7 +281,7 @@ func _return_home() -> void:
 	Game.notify()
 	var body := ""
 	if str(tour["role"]) == "headliner":
-		body = "Tickets: %d / %d.\nSettled: %s · Costs (deposits, marketing, travel, lodging, opener): %s\n%s: %s" % [int(sm["sold"]), int(sm["cap"]), TourRules.money_text(int(sm["revenue"])), TourRules.money_text(int(sm["costs"])), "PROFIT" if int(sm["profit"]) >= 0 else "LOSS", TourRules.money_text(int(sm["profit"]))]
+		body = "Tickets: %d / %d.\nSettled %s, costs %s\n%s: %s" % [int(sm["sold"]), int(sm["cap"]), TourRules.money_text(int(sm["revenue"])), TourRules.money_text(int(sm["costs"])), "PROFIT" if int(sm["profit"]) >= 0 else "LOSS", TourRules.money_text(int(sm["profit"]))]
 		if int(sm["sold"]) >= int(sm["cap"]):
 			body += "\nEvery show sold out."
 	else:

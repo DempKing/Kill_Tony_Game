@@ -1,0 +1,132 @@
+{
+ "_comment": "Comic levels. XP comes from stage time (see balancing: leveling). Each level offers three perks; fx keys are summed by PerkRules.fx().",
+ "perks": [
+  {
+   "id": "metronome",
+   "name": "Metronome",
+   "icon": "clock",
+   "desc": "Your timing window is 30% wider.",
+   "fx": {
+    "timing_window": 0.3
+   }
+  },
+  {
+   "id": "iron_lungs",
+   "name": "Iron Lungs",
+   "icon": "bolt",
+   "desc": "Going big costs no energy, and act-outs never fall flat from fatigue.",
+   "fx": {
+    "free_big": 1
+   }
+  },
+  {
+   "id": "crowd_whisperer",
+   "name": "Crowd Whisperer",
+   "icon": "people",
+   "desc": "+14 on crowd work and heckler comebacks.",
+   "fx": {
+    "crowd_roll": 14
+   }
+  },
+  {
+   "id": "thick_skin",
+   "name": "Thick Skin",
+   "icon": "shield",
+   "desc": "Bad sets cost half the confidence and add no stress.",
+   "fx": {
+    "thick_skin": 1
+   }
+  },
+  {
+   "id": "cold_open",
+   "name": "Cold Open",
+   "icon": "mic",
+   "desc": "Your first joke scores +8.",
+   "fx": {
+    "opener": 8
+   }
+  },
+  {
+   "id": "big_finish",
+   "name": "Big Finish",
+   "icon": "star",
+   "desc": "Your last joke in the set scores +8.",
+   "fx": {
+    "closer": 8
+   }
+  },
+  {
+   "id": "tag_machine",
+   "name": "Tag Machine",
+   "icon": "pen",
+   "desc": "+12 when you add a tag.",
+   "fx": {
+    "tag_roll": 12
+   }
+  },
+  {
+   "id": "quick_study",
+   "name": "Quick Study",
+   "icon": "book",
+   "desc": "Jokes gain 5 extra familiarity every time you perform them.",
+   "fx": {
+    "familiarity": 5
+   }
+  },
+  {
+   "id": "fresh_ears",
+   "name": "Fresh Ears",
+   "icon": "ear",
+   "desc": "Repeating jokes in the same room hurts half as much.",
+   "fx": {
+    "exposure_half": 1
+   }
+  },
+  {
+   "id": "room_reader",
+   "name": "Room Reader",
+   "icon": "eye",
+   "desc": "See exactly what each delivery is worth, and gain +3 when you match the room.",
+   "fx": {
+    "room_reader": 1,
+    "match_bonus": 3
+   }
+  },
+  {
+   "id": "night_owl",
+   "name": "Night Owl",
+   "icon": "moon",
+   "desc": "Late-night rooms start warmer (+8 per joke).",
+   "fx": {
+    "late_warmth": 8
+   }
+  },
+  {
+   "id": "side_hustle",
+   "name": "Side Hustle",
+   "icon": "cash",
+   "desc": "Day-job shifts pay 15% more.",
+   "fx": {
+    "shift_pay": 0.15
+   }
+  },
+  {
+   "id": "writers_room",
+   "name": "Writer's Brain",
+   "icon": "pen",
+   "desc": "+12% chance to find new material in writing sessions.",
+   "fx": {
+    "writing_chance": 0.12
+   }
+  },
+  {
+   "id": "good_guest",
+   "name": "Good Guest",
+   "icon": "people",
+   "desc": "+8 on Kill Tony interviews.",
+   "fx": {
+    "interview": 8
+   }
+  }
+ ]
+}

@@ -1,6 +1,6 @@
 # Testing
 
-> **Last run:** Godot 4.3 stable, Linux, headless. 917 checks, 0 failures, 0 skipped.
+> **Last run:** Godot 4.3 stable, Linux, headless. 1,641 checks, 0 failures, 0 skipped.
 
 ## Automated
 ```
@@ -20,13 +20,15 @@ godot --headless --path . -s res://tests/run_tests.gd
 | `test_life` | gender and text tokens, v1→v2 migration, keeping and breaking promises, promises never replacing bookings, shift promises, Priya workshops, regular-status flow and strikes, day summary |
 | `test_touring` | full tour cash flow (upfront vs reserved vs forecast vs settlements vs profit), stored sales, settle-once, cancellation forfeits, missed departure, demand response to price/marketing/fame/recency, plan rules (van range, fame and tier gates, affordability), calendar blocking, road offers, tier 5 |
 | `test_legacy` | arena gating and production costs, sellout vs profit, arena economics (stars profit, mid-career loses), mentorship breakout, contextual panel scoring, scouting, panel booking, tiers 8–9 |
+| `test_show` | hand order, deliveries, timing grades and windows, moods, hecklers, room expectations, nightly goals, XP, levels and perks |
 | `test_content` | validation, content targets, every family can form a coherent joke, every family obtainable in play, partner separation |
-
-`test_tour_cash_flow` is reported as SKIP because touring isn't implemented.
 
 ## Automated playtest
 `tests/playtest/playtest_bot.gd` drives the real scenes and saves screenshots.
-See README for the command. The bot is only loaded when the `--playtest` user
+See README for the command. Parts (`--part=`): `start` (title, creator,
+arrival), `life` (street and rooms), `menus` (journal, phone, set builder),
+`show` (open mic with a heckler), `kt` (a full Kill Tony night), `tour` (a
+two-city tour) and `panel` (panel guest, then an arena). The bot is only loaded when the `--playtest` user
 argument is passed in a dev build, and `tests/` is excluded from release
 exports.
 

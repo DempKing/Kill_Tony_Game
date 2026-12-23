@@ -113,7 +113,27 @@ The options depend on how the joke went:
   jump to your most reliable bit.
 - **Near time:** skip to your closer, or say goodnight.
 
-Choices are never timed. Overrunning past the grace period costs 8 points per
+### Live shows
+Every set you play yourself is live. On top of the table above:
+- **Hand:** your jokes are cards and you pick the order as you go.
+- **Delivery:** play it straight, slow burn, go big, or throw it away. Each suits
+  some room moods and hurts in others.
+- **Timing:** press the key on the beat. Perfect +10, good +4, off −3, miss −8.
+  Rehearsal, delivery skill and confidence widen the window. Settings has a
+  relaxed mode and an automatic mode, so nobody is locked out by reflexes.
+- **Mood:** cold, listening, restless, rowdy or hot. It shifts with every laugh
+  and silence, and the HUD says how the room reads.
+- **Hecklers** (not at Kill Tony): roast, charm, or ignore. Winning swings the room.
+- **Room expectations:** bigger rooms take more points off each joke, from 6 at an
+  open mic to 30 in an arena (`data/show/show.json`).
+- **Nightly goal:** one optional goal per show, worth bonus XP.
+
+### Levels and perks
+Shows pay XP, bombs included. Each level lets you keep one of three perks out of
+14 (`data/progression/perks.json`). Perks change how you play a show, a shift or
+an interview. Fame still never affects scores or the bucket.
+
+Apart from punchline timing, nothing is timed. Overrunning past the grace period costs 8 points per
 joke, and at Kill Tony the band plays you off 10 seconds past the minute.
 Set score = weighted average (opener ×1.2, closer ×1.5) + bonuses (±15) − overrun.
 Feedback names the best and weakest jokes, gives up to 4 suggestions derived from

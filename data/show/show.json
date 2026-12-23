@@ -1,0 +1,375 @@
+{
+ "_comment": "Live-show content: room moods, delivery approaches, hecklers and per-show challenges. All text is original. Numbers are tuning values.",
+ "expectations": {
+  "_comment": "Live shows only. How much a room expects from you, taken off every joke. Bigger rooms ask for more.",
+  "open_mic": 6,
+  "showcase": 15,
+  "late_show": 13,
+  "kill_tony": 11,
+  "secret_show": 18,
+  "tour_club": 19,
+  "tour_theater": 24,
+  "tour_arena": 30
+ },
+ "moods": {
+  "cold": {
+   "label": "Cold",
+   "read": "Arms are crossed. They need a reason.",
+   "up": "attentive",
+   "down": "cold"
+  },
+  "attentive": {
+   "label": "Listening",
+   "read": "They're with you and waiting for the turn.",
+   "up": "hot",
+   "down": "restless"
+  },
+  "restless": {
+   "label": "Restless",
+   "read": "Chairs creak. Someone checks a phone.",
+   "up": "attentive",
+   "down": "cold"
+  },
+  "rowdy": {
+   "label": "Rowdy",
+   "read": "Loud and loose. Subtle won't reach the back.",
+   "up": "hot",
+   "down": "restless"
+  },
+  "hot": {
+   "label": "Hot",
+   "read": "They're laughing at the pauses now.",
+   "up": "hot",
+   "down": "rowdy"
+  }
+ },
+ "approaches": [
+  {
+   "id": "straight",
+   "label": "Play it straight",
+   "short": "Straight",
+   "hint": "Clean and safe. Works a little everywhere.",
+   "seconds": 0,
+   "energy": 0,
+   "window": 1.0,
+   "speed": 1.0,
+   "moods": {
+    "cold": 1,
+    "attentive": 2,
+    "restless": 1,
+    "rowdy": 1,
+    "hot": 2
+   },
+   "styles": {
+    "observational": 2
+   }
+  },
+  {
+   "id": "slow",
+   "label": "Slow burn",
+   "short": "Slow",
+   "hint": "Let the silence work. Wide timing window, costs 4 seconds.",
+   "seconds": 4,
+   "energy": 0,
+   "window": 1.35,
+   "speed": 0.8,
+   "moods": {
+    "cold": -2,
+    "attentive": 8,
+    "restless": -6,
+    "rowdy": -7,
+    "hot": 4
+   },
+   "styles": {
+    "storytelling": 3,
+    "deadpan": 2
+   }
+  },
+  {
+   "id": "big",
+   "label": "Go big",
+   "short": "Big",
+   "hint": "Sell it with your whole body. Tight timing, costs 4 energy.",
+   "seconds": 1,
+   "energy": 4,
+   "window": 0.72,
+   "speed": 1.25,
+   "moods": {
+    "cold": -4,
+    "attentive": -3,
+    "restless": 7,
+    "rowdy": 8,
+    "hot": 6
+   },
+   "styles": {
+    "high_energy": 3,
+    "absurdist": 2
+   }
+  },
+  {
+   "id": "toss",
+   "label": "Throw it away",
+   "short": "Throwaway",
+   "hint": "Mutter it like you don't care. Saves 2 seconds.",
+   "seconds": -2,
+   "energy": 0,
+   "window": 0.9,
+   "speed": 1.1,
+   "moods": {
+    "cold": 8,
+    "attentive": 2,
+    "restless": 1,
+    "rowdy": -6,
+    "hot": 2
+   },
+   "styles": {
+    "deadpan": 3,
+    "self_deprecating": 3
+   }
+  }
+ ],
+ "tones": {
+  "roast": {
+   "label": "Shut them down",
+   "skill": "crowd_work"
+  },
+  "charm": {
+   "label": "Make friends",
+   "skill": "stage_presence"
+  },
+  "riff": {
+   "label": "Work it into the bit",
+   "skill": "writing"
+  },
+  "ignore": {
+   "label": "Talk right past it",
+   "skill": "delivery"
+  }
+ },
+ "hecklers": [
+  {
+   "id": "drunk",
+   "who": "A guy with two beers",
+   "line": "\"TELL A JOKE!\"",
+   "tones": {
+    "roast": 12,
+    "charm": 0,
+    "riff": 4,
+    "ignore": -6
+   },
+   "win": {
+    "roast": "\"That was one. You were loading.\" His own table turns on him.",
+    "charm": "\"I love the energy, man. Point it at the beer.\" He salutes. He's yours now.",
+    "riff": "You fold him into the bit as your cousin. He nods like he is your cousin.",
+    "ignore": "You don't even blink. The room laughs at how much you don't blink."
+   },
+   "lose": "You go back and forth twice too many times. Now it's his show."
+  },
+  {
+   "id": "helper",
+   "who": "A woman near the front",
+   "line": "\"I think it's funnier if you say it faster.\"",
+   "tones": {
+    "roast": -6,
+    "charm": 10,
+    "riff": 8,
+    "ignore": 0
+   },
+   "win": {
+    "roast": "\"And I think it's funnier from the parking lot.\" Risky. It works.",
+    "charm": "\"You're right. Do you do Tuesdays?\" She laughs hardest of anyone.",
+    "riff": "You redo the line at double speed. It is, annoyingly, funnier.",
+    "ignore": "You nod, write nothing down, and move on. Big laugh."
+   },
+   "lose": "She was trying to help. The room takes her side."
+  },
+  {
+   "id": "birthday",
+   "who": "A table in sashes",
+   "line": "\"IT'S HER BIRTHDAY!\"",
+   "tones": {
+    "roast": 2,
+    "charm": 12,
+    "riff": 2,
+    "ignore": -10
+   },
+   "win": {
+    "roast": "\"Congratulations. You survived a year and picked this.\" She raises her glass.",
+    "charm": "You get the whole room to sing one line, badly, then cut them off. Perfect.",
+    "riff": "The birthday becomes the new ending of your bit. You'll never do it again. It was great.",
+    "ignore": "\"Happy birthday. Anyway, death.\" The table howls."
+   },
+   "lose": "They wanted a moment. They didn't get one. The sashes droop."
+  },
+  {
+   "id": "comic",
+   "who": "A comic at the back bar",
+   "line": "\"Heard it.\"",
+   "tones": {
+    "roast": 8,
+    "charm": -4,
+    "riff": 10,
+    "ignore": 4
+   },
+   "win": {
+    "roast": "\"You've also heard your name called zero times tonight.\" The comics lose it.",
+    "charm": "\"Then help me out, I forgot how it ends.\" He actually laughs.",
+    "riff": "You do the punchline as an impression of him doing it. The back row collapses.",
+    "ignore": "You leave exactly one second of silence, then keep going. Pro move."
+   },
+   "lose": "The comics laugh. At you, though. There's a difference."
+  },
+  {
+   "id": "phone",
+   "who": "Somebody's phone",
+   "line": "plays a full ringtone at full volume.",
+   "tones": {
+    "roast": 4,
+    "charm": 4,
+    "riff": 12,
+    "ignore": -8
+   },
+   "win": {
+    "roast": "\"Take it. Tell them it's going badly.\" Applause.",
+    "charm": "\"Is it for me? Is it my mom?\" The owner hides under the table, laughing.",
+    "riff": "You answer it in character. The callback writes itself.",
+    "ignore": "You wait it out, deadpan, all fourteen seconds. The room breaks before you do."
+   },
+   "lose": "By the time it stops, everybody has forgotten the setup. Including you."
+  },
+  {
+   "id": "couple",
+   "who": "A couple in the second row",
+   "line": "are having a whole conversation.",
+   "tones": {
+    "roast": 6,
+    "charm": 10,
+    "riff": 0,
+    "ignore": -2
+   },
+   "win": {
+    "roast": "\"We'll wait. Who's right?\" She points at herself. Huge.",
+    "charm": "\"First date or last date?\" They answer different things. You could stop here.",
+    "riff": "You start doing their voices. It's uncomfortably accurate.",
+    "ignore": "You drop your volume until they're the loudest thing in the room. They notice."
+   },
+   "lose": "They look at you like you interrupted them."
+  },
+  {
+   "id": "woo",
+   "who": "A bachelorette party",
+   "line": "\"WOOOOO!\" It is not at a joke.",
+   "tones": {
+    "roast": 8,
+    "charm": 6,
+    "riff": 4,
+    "ignore": -4
+   },
+   "win": {
+    "roast": "\"That's the sound a smoke detector makes when it's getting married.\"",
+    "charm": "You woo back. Now you have a choir.",
+    "riff": "You use the woo as your rimshot for the next minute.",
+    "ignore": "You time your next line to the next woo. It lands like a cymbal."
+   },
+   "lose": "Your silence is filled with more woo."
+  },
+  {
+   "id": "literal",
+   "who": "A man with his arms folded",
+   "line": "\"That's not technically true.\"",
+   "tones": {
+    "roast": 10,
+    "charm": 0,
+    "riff": 8,
+    "ignore": 0
+   },
+   "win": {
+    "roast": "\"Sir, this is a bar, not a deposition.\" Applause break.",
+    "charm": "\"Thank you. I'll issue a correction.\" You mime it. He almost smiles.",
+    "riff": "You add three more lies, each worse, all looking right at him.",
+    "ignore": "You say it again, slower, with more confidence. Somehow that's the joke."
+   },
+   "lose": "He explains why. In detail. You let him, for some reason."
+  }
+ ],
+ "challenges": [
+  {
+   "id": "big_laugh",
+   "text": "Get a big laugh or better",
+   "xp": 25,
+   "check": "best_score",
+   "value": 65
+  },
+  {
+   "id": "clean_finish",
+   "text": "Finish without running the light",
+   "xp": 20,
+   "check": "no_overrun",
+   "value": 0,
+   "min_jokes": 2
+  },
+  {
+   "id": "perfect_beat",
+   "text": "Nail the timing on two punchlines",
+   "xp": 30,
+   "check": "perfects",
+   "value": 2,
+   "min_jokes": 2,
+   "needs": "timing"
+  },
+  {
+   "id": "switch_it_up",
+   "text": "Use three different deliveries",
+   "xp": 25,
+   "check": "approaches",
+   "value": 3,
+   "min_jokes": 3
+  },
+  {
+   "id": "no_silence",
+   "text": "No joke below a chuckle",
+   "xp": 25,
+   "check": "worst_score",
+   "value": 25,
+   "min_jokes": 2
+  },
+  {
+   "id": "tag_it",
+   "text": "Land a tag",
+   "xp": 30,
+   "check": "tag_landed",
+   "value": 1,
+   "needs": "tag"
+  },
+  {
+   "id": "fresh",
+   "text": "Do a joke this room has never heard",
+   "xp": 20,
+   "check": "fresh",
+   "value": 1,
+   "needs": "fresh"
+  },
+  {
+   "id": "strong_close",
+   "text": "Close on your best joke of the night",
+   "xp": 30,
+   "check": "best_last",
+   "value": 1,
+   "min_jokes": 2
+  }
+ ],
+ "bucket_beats": [
+  "They sprint up, drop the mic, and get their biggest laugh from the drop.",
+  "One solid minute about an ex. The panel wants to hear from the ex.",
+  "They forget the ending and say so. Somehow that's the ending.",
+  "A schoolteacher. Filthy. The room has to recover.",
+  "Sixty seconds of crowd work with a man who is asleep.",
+  "They bow at forty seconds. The band isn't sure what to do.",
+  "First time ever on a stage. You can hear the paper shaking. The room is kind about it.",
+  "They do an impression of their boss. Their boss is here.",
+  "Great opening line. It was also the closing line.",
+  "They leave with a joke book and a haunted look.",
+  "A magician. Nobody asked. It kind of works.",
+  "The bit has a prop. The prop has other plans."
+ ]
+}

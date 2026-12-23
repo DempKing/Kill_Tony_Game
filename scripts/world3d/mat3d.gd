@@ -73,6 +73,6 @@ static func label(parent: Node3D, pos: Vector3, text: String, size: int, col: Co
 	l.position = pos
 	l.billboard = BaseMaterial3D.BILLBOARD_ENABLED if billboard else BaseMaterial3D.BILLBOARD_DISABLED
 	l.double_sided = false
-	l.font = ThemeDB.fallback_font
+	l.font = UiKit.display_font()
 	parent.add_child(l)
 	return l

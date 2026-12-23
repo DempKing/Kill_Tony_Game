@@ -56,24 +56,31 @@ func _ready() -> void:
 	add_child(ui)
 	hud = Hud.new()
 	ui.root.add_child(hud)
-	ui.top_margin = 84
 	hud.journal_pressed.connect(open_journal)
 	hud.phone_pressed.connect(open_phone)
 	hud.wait_pressed.connect(wait_block)
 	hud.menu_pressed.connect(open_pause)
 	hud.go_now_pressed.connect(_go_now)
-	prompt = UiKit.label("", 20, Color("#ffe27a"), false)
+	prompt = UiKit.bold("", 24, UiKit.C_WARN)
 	prompt.anchor_left = 0.5
 	prompt.anchor_right = 0.5
 	prompt.anchor_top = 1.0
 	prompt.anchor_bottom = 1.0
-	prompt.offset_left = -300
-	prompt.offset_right = 300
-	prompt.offset_top = -140
+	prompt.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	prompt.offset_top = -84
+	prompt.offset_bottom = -34
+	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var pill := StyleBoxFlat.new()
+	pill.bg_color = Color(0.07, 0.055, 0.045, 0.9)
+	pill.set_corner_radius_all(8)
+	pill.content_margin_left = 20
+	pill.content_margin_right = 20
+	prompt.add_theme_stylebox_override("normal", pill)
+	prompt.visible = false
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	prompt.add_theme_color_override("font_outline_color", Color.BLACK)
-	prompt.add_theme_constant_override("outline_size", 6)
 	ui.root.add_child(prompt)
+	ui.root.move_child(prompt, 0)
+	ui.root.move_child(hud, 0)
 	ui.modal_opened.connect(func(): player.input_enabled = false)
 	ui.modal_closed.connect(_on_modal_closed)
 	Game.message.connect(func(t: String): ui.toast(t))
@@ -132,7 +139,7 @@ func _place_npcs(animate: bool) -> void:
 
 func show_day_summary(sm: Dictionary, msg: String) -> void:
 	var lines: Array = ["%s recap" % CalendarRules.day_name(int(sm["day"])), ""]
-	lines.append("Earned %s · Spent %s · Cash now %s" % [UiKit.money(int(sm["earned"])), UiKit.money(int(sm["spent"])), UiKit.money(int(sm["cash"]))])
+	lines.append("Earned %s, spent %s. Cash now %s." % [UiKit.money(int(sm["earned"])), UiKit.money(int(sm["spent"])), UiKit.money(int(sm["cash"]))])
 	if (sm["sets"] as Array).is_empty():
 		lines.append("No stage time today.")
 	else:
@@ -171,6 +178,7 @@ func _landmark_moment() -> void:
 func _update_target() -> void:
 	if ui.has_modal():
 		prompt.text = ""
+		prompt.visible = false
 		return
 	var best: Dictionary = {}
 	var best_d := INTERACT_RANGE
@@ -202,7 +210,9 @@ func _update_target() -> void:
 			best_d = d3
 			best = {"kind": "poster", "id": str(po["id"]), "label": "Read: " + str(po["label"])}
 	_target = best
-	prompt.text = ("[%s]  %s" % [GameSettings.key_label("interact"), best["label"]]) if not best.is_empty() else ""
+	prompt.text = ("%s   %s" % [GameSettings.key_label("interact"), best["label"]]) if not best.is_empty() else ""
+	prompt.size.x = 0
+	prompt.visible = prompt.text != ""
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -236,7 +246,7 @@ func _interact(tg: Dictionary) -> void:
 			var nid: String = str(tg["id"])
 			var line := WorldRules.talk(s, db, nid)
 			var loc_name: String = str(db.locations.get(street_npcs[nid].location_id, {}).get("name", ""))
-			ui.info(str(db.npcs[nid]["name"]), "\"%s\"\n\n(%s · hanging around %s)" % [GameSim.fmt(s, db, line), db.npcs[nid]["role"], loc_name])
+			ui.info(str(db.npcs[nid]["name"]), "\"%s\"\n\n%s, usually around %s." % [GameSim.fmt(s, db, line), db.npcs[nid]["role"], loc_name])
 			Game.notify()
 
 
@@ -253,7 +263,7 @@ func open_location(id: String) -> void:
 		return
 	WorldRules.roll_events(s, db, "enter:" + id)
 	_location_panel = LocationPanel.new().setup(self, ui, id)
-	ui.open(_location_panel, 1040)
+	ui.open_full(_location_panel)
 	_show_pending_event()
 
 
@@ -344,28 +354,33 @@ func open_journal(tab: String = "jokes") -> void:
 
 func _open_journal_now(tab: String) -> void:
 	var j := JournalUI.new().setup(ui, tab)
-	ui.open(j, 1120)
+	ui.open(j, 1190)
 
 
 func open_writing(location_id: String) -> void:
-	var v := UiKit.vbox(8)
-	v.add_child(UiKit.title("Writing session"))
-	v.add_child(UiKit.label("One block. Energy -%d. Choose what to work on:" % db.bali("writing.energy_cost", 8), 18, UiKit.C_DIM))
+	var v := UiKit.vbox(10)
+	v.add_child(UiKit.title("What do you work on?", 32))
+	v.add_child(UiKit.icon_text("clock", "One block, %d energy" % db.bali("writing.energy_cost", 8), 18, UiKit.C_DIM))
 	var holder: Array = [null]
 	var tasks := WritingRules.tasks(s, db, location_id)
 	if tasks.is_empty():
-		v.add_child(UiKit.label("You don't have any premises to develop yet. Explore, work, and talk to people.", 18))
+		v.add_child(UiKit.label("You don't have any premises to develop yet. Explore, work, and talk to people.", 19))
+	var sc := UiKit.scroll(mini(420, maxi(80, tasks.size() * 82)))
+	v.add_child(sc)
+	var list := UiKit.vbox(8)
+	sc.add_child(UiKit.grow(list))
 	for tk in tasks:
 		var task: Dictionary = tk
 		var run := func():
 			ui.close(holder[0])
+			Sfx.play("paper")
 			var res := GameSim.write(s, db, task, location_id)
 			after_action()
 			ui.info("Writing", str(res["message"]))
 			_refresh_location()
-		v.add_child(UiKit.button(str(task["label"]), run, bool(task["enabled"])))
-		v.add_child(UiKit.label("     " + str(task["hint"]), 15, UiKit.C_DIM))
-	holder[0] = ui.open(v, 900)
+		list.add_child(UiKit.with_icon(UiKit.button(str(task["label"]), run, bool(task["enabled"])), "pen"))
+		list.add_child(UiKit.label(str(task["hint"]), 16, UiKit.C_DIM))
+	holder[0] = ui.open(v, 860)
 
 
 func open_shift(shift: Dictionary) -> void:
@@ -406,7 +421,7 @@ func open_set_builder(venue_id: String, commitment_id: String) -> void:
 	if aud_id == "":
 		aud_id = str(venue.get("late_audience", venue.get("audience", ""))) if s.block == 3 and venue.has("late_audience") else str(venue.get("audience", ""))
 	var aud: Dictionary = db.audiences.get(aud_id, {})
-	var v := UiKit.vbox(8)
+	var v := UiKit.vbox(10)
 	v.add_child(UiKit.title(str(venue.get("name", "Set"))))
 	var likes: Array = []
 	var dislikes: Array = []
@@ -415,9 +430,24 @@ func open_set_builder(venue_id: String, commitment_id: String) -> void:
 			likes.append(str(t))
 		else:
 			dislikes.append(str(t))
-	v.add_child(UiKit.label("Audience: %s. %s\nLikes: %s. Not into: %s.\nSlot: %ds%s. Fee: $%d. Pay: $%d." % [aud.get("name", "?"), aud.get("desc", ""), ", ".join(PackedStringArray(likes)) if not likes.is_empty() else "anything", ", ".join(PackedStringArray(dislikes)) if not dislikes.is_empty() else "nothing in particular", slot, " (the light goes on when time's up)" if venue_id != "kill_tony" else "", int(venue.get("fee", 0)) if commitment_id == "" else 0, int(c.get("pay", venue.get("pay", 0))) if not c.is_empty() else int(venue.get("pay", 0))], 18))
+	v.add_child(UiKit.label(str(aud.get("desc", "")), 18))
+	var chips := HFlowContainer.new()
+	chips.add_theme_constant_override("h_separation", 6)
+	chips.add_theme_constant_override("v_separation", 6)
+	v.add_child(chips)
+	chips.add_child(UiKit.chip(str(aud.get("name", "?")), UiKit.C_TEXT, "people"))
+	for x in likes:
+		chips.add_child(UiKit.chip("likes " + str(x).replace("_", " "), UiKit.C_GOOD))
+	for x in dislikes:
+		chips.add_child(UiKit.chip("not into " + str(x).replace("_", " "), UiKit.C_BAD))
+	var ex := int(float(db.show.get("expectations", {}).get(str(venue.get("kind", "")), 0)))
+	if ex >= 10:
+		chips.add_child(UiKit.chip("Tougher room, %d points a joke" % -ex, UiKit.C_WARN, "star"))
+	var pay := int(c.get("pay", venue.get("pay", 0))) if not c.is_empty() else int(venue.get("pay", 0))
+	if pay > 0:
+		chips.add_child(UiKit.chip("Pays $%d" % pay, UiKit.C_WARN, "cash"))
 	var editor := SetEditor.new().setup(SetRules.DEFAULT_ID, slot, venue_id)
-	var sc := UiKit.scroll(380)
+	var sc := UiKit.scroll(430)
 	sc.add_child(editor)
 	editor.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	v.add_child(sc)
@@ -434,8 +464,8 @@ func open_set_builder(venue_id: String, commitment_id: String) -> void:
 		ui.close_all()
 		Game.goto(Game.SCENE_PERFORMANCE)
 	var fee: int = int(venue.get("fee", 0)) if commitment_id == "" else 0
-	v.add_child(UiKit.button("Go up%s" % (" (pay $%d)" % fee if fee > 0 else ""), go, s.cash >= fee, "Not enough cash for the bar minimum."))
-	holder[0] = ui.open(v, 1060)
+	v.add_child(UiKit.primary("Go up%s" % (" (pay $%d)" % fee if fee > 0 else ""), go, s.cash >= fee, "Not enough cash for the bar minimum."))
+	holder[0] = ui.open(v, 1180)
 
 
 func start_kt_panel(commitment_id: String) -> void:
@@ -462,16 +492,16 @@ func start_kill_tony(commitment_id: String) -> void:
 
 func open_phone(tab: String = "calendar") -> void:
 	var p := PhoneUI.new().setup(self, ui, tab)
-	ui.open(p, 1100)
+	ui.open(p, 1190)
 
 
 func open_pause() -> void:
 	var v := UiKit.vbox(8)
 	v.add_child(UiKit.title("Paused"))
 	var holder: Array = [null]
-	v.add_child(UiKit.button("Resume", func(): ui.close(holder[0])))
-	v.add_child(UiKit.button("Save / load", func(): ui.open(SaveUI.new().setup(ui, true), 760)))
-	v.add_child(UiKit.button("Settings", func(): ui.open(SettingsUI.new().setup(ui), 860)))
+	v.add_child(UiKit.primary("Resume", func(): ui.close(holder[0])))
+	v.add_child(UiKit.button("Save / load", func(): ui.open(SaveUI.new().setup(ui, true), 860)))
+	v.add_child(UiKit.button("Settings", func(): ui.open(SettingsUI.new().setup(ui), 940)))
 	if Game.is_dev_build():
 		v.add_child(UiKit.button("Developer panel (dev build only)", func(): open_dev()))
 	v.add_child(UiKit.button("Save and return to title", func():

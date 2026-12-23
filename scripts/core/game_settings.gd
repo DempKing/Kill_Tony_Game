@@ -32,6 +32,7 @@ var values: Dictionary = {
 	"SFX": 0.8,
 	"text_scale": 1.0,
 	"reduced_motion": false,
+	"timing": "timed",    # timed | relaxed | auto
 	"subtitles": true,
 	"bindings": {},
 }
@@ -58,6 +59,9 @@ func _add_symbol_fallback() -> void:
 	if dv != null and base != null:
 		var fb: Array[Font] = [dv]
 		base.fallbacks = fb
+		for f in [UiKit.display_font(), UiKit.body_font(), UiKit.bold_font(), UiKit.hand_font()]:
+			if f != base:
+				(f as Font).fallbacks = fb
 
 
 func _ensure_buses() -> void:
@@ -177,46 +181,97 @@ func font_size(base: int) -> int:
 	return int(round(base * text_scale()))
 
 
-## Shared UI theme: readable sizes, high-contrast focus outlines for
-## keyboard/controller navigation.
+static func _box(bg: Color, radius: int, mx: int, my: int, border: Color = Color.TRANSPARENT, bw: int = 0) -> StyleBoxFlat:
+	var b := StyleBoxFlat.new()
+	b.bg_color = bg
+	b.set_corner_radius_all(radius)
+	b.content_margin_left = mx
+	b.content_margin_right = mx
+	b.content_margin_top = my
+	b.content_margin_bottom = my
+	if bw > 0:
+		b.border_color = border
+		b.set_border_width_all(bw)
+	return b
+
+
+func _button_type(type: String, base: Color, hover: Color, pressed: Color, text: Color, border: Color = Color.TRANSPARENT) -> void:
+	if type not in ["Button", "OptionButton"]:
+		theme.set_type_variation(type, "Button")
+	var bw := 1 if border.a > 0.0 else 0
+	theme.set_stylebox("normal", type, _box(base, 6, 14, 9, border, bw))
+	theme.set_stylebox("hover", type, _box(hover, 6, 14, 9, border.lightened(0.15), bw))
+	theme.set_stylebox("pressed", type, _box(pressed, 6, 14, 9, border, bw))
+	theme.set_stylebox("disabled", type, _box(Color(base, base.a * 0.45), 6, 14, 9, Color(border, border.a * 0.5), bw))
+	var fo := _box(Color.TRANSPARENT, 8, 14, 9, Color("#fff3c4"), 3)
+	fo.draw_center = false
+	fo.set_expand_margin_all(3)
+	theme.set_stylebox("focus", type, fo)
+	theme.set_font("font", type, UiKit.bold_font())
+	theme.set_constant("icon_max_width", type, font_size(22))
+	theme.set_constant("h_separation", type, 9)
+	for c in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color", "font_hover_pressed_color", "icon_normal_color", "icon_hover_color", "icon_pressed_color", "icon_focus_color"]:
+		theme.set_color(c, type, text)
+	theme.set_color("font_disabled_color", type, Color(text, 0.42))
+	theme.set_color("icon_disabled_color", type, Color(text, 0.35))
+
+
+## Shared UI theme: late-night club colors, readable sizes, and a bright focus
+## outline for keyboard/controller navigation.
 func _build_theme() -> void:
 	theme = Theme.new()
+	theme.default_font = UiKit.body_font()
 	theme.default_font_size = font_size(20)
-	var panel := StyleBoxFlat.new()
-	panel.bg_color = Color("#15131f")
-	panel.border_color = Color("#4a4466")
-	panel.set_border_width_all(2)
-	panel.set_corner_radius_all(8)
-	panel.set_content_margin_all(14)
+	var panel := _box(Color(UiKit.C_SURFACE, 0.97), 10, 24, 20, UiKit.C_LINE, 1)
+	panel.shadow_color = Color(0, 0, 0, 0.45)
+	panel.shadow_size = 18
 	theme.set_stylebox("panel", "PanelContainer", panel)
-	var btn := StyleBoxFlat.new()
-	btn.bg_color = Color("#2a2640")
-	btn.set_corner_radius_all(6)
-	btn.set_content_margin_all(8)
-	var btn_hover := btn.duplicate() as StyleBoxFlat
-	btn_hover.bg_color = Color("#3b3560")
-	var btn_focus := StyleBoxFlat.new()
-	btn_focus.draw_center = false
-	btn_focus.border_color = Color("#ffe27a")
-	btn_focus.set_border_width_all(3)
-	btn_focus.set_corner_radius_all(6)
-	var btn_disabled := btn.duplicate() as StyleBoxFlat
-	btn_disabled.bg_color = Color("#1c1a28")
-	var btn_pressed := btn.duplicate() as StyleBoxFlat
-	btn_pressed.bg_color = Color("#514a80")
-	theme.set_stylebox("normal", "Button", btn)
-	theme.set_stylebox("hover", "Button", btn_hover)
-	theme.set_stylebox("pressed", "Button", btn_pressed)
-	theme.set_stylebox("focus", "Button", btn_focus)
-	theme.set_stylebox("disabled", "Button", btn_disabled)
-	theme.set_color("font_color", "Button", Color("#f0ecff"))
-	theme.set_color("font_disabled_color", "Button", Color("#7a7690"))
-	theme.set_color("font_color", "Label", Color("#f0ecff"))
-	theme.set_color("default_color", "RichTextLabel", Color("#f0ecff"))
+	theme.set_type_variation("InsetPanel", "PanelContainer")
+	theme.set_stylebox("panel", "InsetPanel", _box(UiKit.C_RAISED, 8, 16, 12))
+	theme.set_type_variation("PaperPanel", "PanelContainer")
+	var paper := _box(UiKit.C_PAPER, 3, 16, 12)
+	paper.shadow_color = Color(0, 0, 0, 0.35)
+	paper.shadow_size = 6
+	paper.shadow_offset = Vector2(0, 3)
+	theme.set_stylebox("panel", "PaperPanel", paper)
+	theme.set_type_variation("HudPanel", "PanelContainer")
+	theme.set_stylebox("panel", "HudPanel", _box(Color(0.07, 0.05, 0.045, 0.86), 10, 16, 10))
+	_button_type("Button", Color("#352a26"), Color("#4a3a34"), Color("#5c4740"), UiKit.C_TEXT)
+	_button_type("PrimaryButton", UiKit.C_ACCENT, Color("#ffc65c"), Color("#e89a12"), UiKit.C_INK)
+	_button_type("SelectedButton", Color("#5a3a14"), Color("#6b4719"), Color("#7a521f"), Color("#ffdc9a"), UiKit.C_ACCENT)
+	_button_type("QuietButton", Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.09), Color(1, 1, 1, 0.16), UiKit.C_TEXT)
+	_button_type("DangerButton", Color("#7c2019"), Color("#982a21"), Color("#a83328"), Color("#ffe3dc"))
+	_button_type("TabOff", Color(1, 1, 1, 0.0), Color(1, 1, 1, 0.08), Color(1, 1, 1, 0.14), UiKit.C_DIM)
+	_button_type("TabOn", UiKit.C_TEXT, UiKit.C_TEXT, UiKit.C_TEXT, UiKit.C_INK)
+	_button_type("PaperButton", Color("#e5d5b2"), Color("#dac79e"), Color("#cdb88c"), UiKit.C_INK)
+	_button_type("OptionButton", Color("#352a26"), Color("#4a3a34"), Color("#5c4740"), UiKit.C_TEXT)
+	var btn_focus := theme.get_stylebox("focus", "Button")
+	theme.set_color("font_color", "Label", UiKit.C_TEXT)
+	theme.set_color("default_color", "RichTextLabel", UiKit.C_TEXT)
+	theme.set_font("normal_font", "RichTextLabel", UiKit.body_font())
+	theme.set_font("bold_font", "RichTextLabel", UiKit.bold_font())
 	theme.set_font_size("normal_font_size", "RichTextLabel", font_size(19))
 	theme.set_font_size("bold_font_size", "RichTextLabel", font_size(19))
-	theme.set_stylebox("focus", "LineEdit", btn_focus)
-	theme.set_stylebox("focus", "OptionButton", btn_focus)
-	theme.set_stylebox("focus", "CheckBox", btn_focus)
-	theme.set_stylebox("focus", "HSlider", btn_focus)
-	theme.set_stylebox("focus", "ItemList", btn_focus)
+	for t in ["LineEdit", "TextEdit"]:
+		theme.set_stylebox("normal", t, _box(Color("#120e0d"), 6, 12, 9, UiKit.C_LINE, 1))
+		theme.set_stylebox("focus", t, btn_focus)
+		theme.set_color("font_color", t, UiKit.C_TEXT)
+		theme.set_color("font_placeholder_color", t, Color(UiKit.C_DIM, 0.8))
+		theme.set_color("caret_color", t, UiKit.C_ACCENT)
+	theme.set_stylebox("panel", "PopupMenu", _box(Color("#241c19"), 6, 8, 8, UiKit.C_LINE, 1))
+	theme.set_stylebox("hover", "PopupMenu", _box(Color("#4a3a34"), 4, 6, 4))
+	theme.set_color("font_color", "PopupMenu", UiKit.C_TEXT)
+	theme.set_color("font_hover_color", "PopupMenu", Color.WHITE)
+	theme.set_font_size("font_size", "PopupMenu", font_size(17))
+	theme.set_stylebox("panel", "TooltipPanel", _box(Color("#0f0b0a"), 6, 12, 8, UiKit.C_LINE, 1))
+	theme.set_color("font_color", "TooltipLabel", UiKit.C_TEXT)
+	theme.set_font_size("font_size", "TooltipLabel", font_size(17))
+	theme.set_stylebox("slider", "HSlider", _box(Color(1, 1, 1, 0.14), 4, 0, 4))
+	theme.set_stylebox("grabber_area", "HSlider", _box(UiKit.C_ACCENT, 4, 0, 4))
+	theme.set_stylebox("grabber_area_highlight", "HSlider", _box(Color("#ffc65c"), 4, 0, 4))
+	for t in ["HSlider", "CheckBox", "ItemList"]:
+		theme.set_stylebox("focus", t, btn_focus)
+	theme.set_stylebox("scroll", "VScrollBar", _box(Color(1, 1, 1, 0.05), 5, 5, 0))
+	theme.set_stylebox("grabber", "VScrollBar", _box(Color(1, 1, 1, 0.22), 5, 5, 0))
+	theme.set_stylebox("grabber_highlight", "VScrollBar", _box(Color(1, 1, 1, 0.38), 5, 5, 0))
+	theme.set_stylebox("grabber_pressed", "VScrollBar", _box(UiKit.C_ACCENT, 5, 5, 0))

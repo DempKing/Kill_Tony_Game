@@ -37,6 +37,7 @@ const Z_BACK := -4.2
 var cam: Camera3D
 var _look := Vector3(0, 1.8, -2)
 var _cam_tween: Tween
+var _phase: String = ""
 var _people: Node3D
 var _sig: String = ""
 var _panel: Array = []        # Character3D seated at the desk (Tony last)
@@ -67,7 +68,7 @@ func _r(key: String, sub: String = "rect") -> Rect2:
 
 func _ready() -> void:
 	cam = Camera3D.new()
-	cam.fov = 50.0
+	cam.fov = 46.0
 	add_child(cam)
 	cam.make_current()
 	_build_room()
@@ -86,58 +87,59 @@ func _ready() -> void:
 func _build_room() -> void:
 	var trim := Color(str(layout.get("backdrop", {}).get("trim", "#b88cff")))
 	var bdc := Color(str(layout.get("backdrop", {}).get("color", "#141430")))
-	var we := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = Color("#05040a")
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = Color("#6a5a9a")
-	env.ambient_light_energy = 0.5
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.7
-	we.environment = env
-	add_child(we)
+	StageFx.room_environment(self, Color("#050305"), Color("#b0a0a4"), 0.55)
 	# Floor, walls, ceiling.
 	# Inside the Comedy Mothership: clean room, painted panels, plain carpet.
-	Mat3D.box(self, Vector3(0, -0.05, 4), Vector3(22, 0.1, 20), Mat3D.color(Color("#1c1828"), 0.95))
+	Mat3D.box(self, Vector3(0, -0.05, 4), Vector3(22, 0.1, 20), Mat3D.color(Color("#1a1214"), 0.95))
 	for sx in [-1.0, 1.0]:
-		Mat3D.box(self, Vector3(sx * 10.5, 3.5, 4), Vector3(0.2, 7, 20), Mat3D.color(Color("#1e1c30"), 0.8))
+		Mat3D.box(self, Vector3(sx * 10.5, 3.5, 4), Vector3(0.2, 7, 20), Mat3D.color(Color("#17100f"), 0.8))
 		for k in range(6):
-			Mat3D.box(self, Vector3(sx * 10.38, 3.2, -2.0 + k * 3.0), Vector3(0.05, 4.4, 2.6), Mat3D.color(Color("#2a2644"), 0.95))
-	Mat3D.box(self, Vector3(0, 7.0, 4), Vector3(22, 0.2, 20), Mat3D.color(Color("#08070e"), 0.9))
+			Mat3D.box(self, Vector3(sx * 10.38, 3.2, -2.0 + k * 3.0), Vector3(0.05, 4.4, 2.6), Mat3D.color(Color("#24181a"), 0.95))
+	Mat3D.box(self, Vector3(0, 7.0, 4), Vector3(22, 0.2, 20), Mat3D.color(Color("#070506"), 0.9))
 	# Backdrop: purple velvet wall, glowing ribs, trim frame.
 	var bd := _r("backdrop")
 	var bx0 := lx(bd.position.x)
 	var bx1 := lx(bd.end.x)
 	var bw := bx1 - bx0
 	Mat3D.box(self, Vector3(0, 3.5, Z_BACK - 0.2), Vector3(21, 7, 0.2), Mat3D.color(Color("#05040a"), 0.9))
-	Mat3D.box(self, Vector3((bx0 + bx1) * 0.5, 3.0, Z_BACK), Vector3(bw, 5.4, 0.12), Mat3D.surface("velour_velvet", bdc.lightened(0.55), 0.6))
-	for i in range(13):
-		var x := bx0 + 0.3 + i * (bw - 0.6) / 12.0
-		var rib := Mat3D.box(self, Vector3(x, 2.4, Z_BACK + 0.08), Vector3(0.08, 3.6, 0.03), Mat3D.glow(trim, 0.8))
+	# Heavy red drape in folds, lit from below by thin amber strips.
+	var folds := int(bw / 0.42)
+	for i in range(folds):
+		var f := Mat3D.box(self, Vector3(bx0 + (i + 0.5) * bw / folds, 3.1, Z_BACK + (0.07 if i % 2 else 0.0)), Vector3(bw / folds + 0.06, 5.6, 0.12), Mat3D.surface("velour_velvet", bdc.lightened(0.34) if i % 2 else bdc.lightened(0.16), 0.6))
+		f.rotation.y = 0.28 if i % 2 else -0.28
+	for i in range(9):
+		var x := bx0 + 0.5 + i * (bw - 1.0) / 8.0
+		var rib := Mat3D.box(self, Vector3(x, H + 1.1, Z_BACK + 0.2), Vector3(0.05, 2.0, 0.03), Mat3D.glow(trim, 1.4))
 		_ribs.append(rib)
-	for e in [[Vector3((bx0 + bx1) * 0.5, 5.7, Z_BACK + 0.08), Vector3(bw + 0.1, 0.06, 0.05)], [Vector3((bx0 + bx1) * 0.5, 0.3 + H, Z_BACK + 0.08), Vector3(bw + 0.1, 0.06, 0.05)], [Vector3(bx0, 3.0, Z_BACK + 0.08), Vector3(0.06, 5.4, 0.05)], [Vector3(bx1, 3.0, Z_BACK + 0.08), Vector3(0.06, 5.4, 0.05)]]:
-		Mat3D.box(self, e[0], e[1], Mat3D.glow(trim, 2.0))
-	# Signage panel (placeholder text, no logo).
+		StageFx.halo(self, Vector3(x, H + 0.9, Z_BACK + 0.24), Vector2(1.5, 3.2), Color(trim, 0.16), false, false)
+	# The marquee: bulbs around a neon name.
 	var sg: Dictionary = layout.get("signage", {})
-	var sign_text: String = str(partner.get("show", {}).get(str(sg.get("text_key", "")), "SHOW SIGNAGE (placeholder)"))
-	Mat3D.box(self, Vector3(0, 4.9, Z_BACK + 0.1), Vector3(8.8, 0.9, 0.08), Mat3D.color(Color("#07060e"), 0.5))
-	_sign = Mat3D.label(self, Vector3(0, 4.9, Z_BACK + 0.16), sign_text, 64, Color(str(sg.get("color", "#d8c2ff"))), false, 8)
-	Mat3D.label(self, Vector3(bx1 - 2.2, 5.45, Z_BACK + 0.12), "STAGE BLOCKOUT · placeholder · not architecturally accurate", 16, Color(trim, 0.6), false, 2)
+	var sign_text: String = str(partner.get("show", {}).get(str(sg.get("text_key", "")), ""))
+	var sc := Vector3(0, 4.75, Z_BACK + 0.34)
+	Mat3D.box(self, sc - Vector3(0, 0, 0.12), Vector3(8.4, 1.9, 0.16), Mat3D.color(Color("#0c0708"), 0.45))
+	_sign = StageFx.neon(self, sc, sign_text, 170, Color(str(sg.get("color", "#ff3b2f"))), 7.4)
+	var hw := 4.12
+	var hh := 0.88
+	StageFx.bulbs(self, [[sc + Vector3(-hw, hh, 0.02), sc + Vector3(hw, hh, 0.02)], [sc + Vector3(hw, hh, 0.02), sc + Vector3(hw, -hh, 0.02)], [sc + Vector3(hw, -hh, 0.02), sc + Vector3(-hw, -hh, 0.02)], [sc + Vector3(-hw, -hh, 0.02), sc + Vector3(-hw, hh, 0.02)]], 0.27, 0.06)
+	# Lighting truss.
+	var truss := Mat3D.color(Color("#26262a"), 0.45, 0.7)
+	Mat3D.box(self, Vector3(0, 6.35, 1.4), Vector3(17, 0.12, 0.12), truss)
+	Mat3D.box(self, Vector3(0, 6.65, 1.4), Vector3(17, 0.08, 0.08), truss)
+	for i in range(7):
+		StageFx.par_can(self, Vector3(-6.6 + i * 2.2, 6.15, 1.4), Vector3(-4.8 + i * 1.6, H, -2.0), Color("#ffb347") if i % 2 == 0 else Color("#ff4a36"))
 	# Stage floor, lip and footlights.
 	var sf := _r("stage_floor")
 	var sfc := Color(str(layout.get("stage_floor", {}).get("color", "#2a2440")))
 	var sx0 := lx(sf.position.x)
 	var sx1 := lx(sf.end.x)
-	Mat3D.box(self, Vector3((sx0 + sx1) * 0.5, H * 0.5, -1.7), Vector3(sx1 - sx0, H, 5.2), Mat3D.surface("wood_floor", sfc.lightened(0.7), 0.5, 0.5))
+	Mat3D.box(self, Vector3((sx0 + sx1) * 0.5, H * 0.5, -1.7), Vector3(sx1 - sx0, H, 5.2), Mat3D.surface("wood_floor", sfc.lerp(Color("#b98a5a"), 0.55), 0.5, 0.35))
 	Mat3D.box(self, Vector3((sx0 + sx1) * 0.5, H * 0.5, 0.92), Vector3(sx1 - sx0 + 0.1, H, 0.06), Mat3D.color(Color("#0e0c18"), 0.7))
-	for i in range(24):
-		Mat3D.box(self, Vector3(sx0 + 0.3 + i * (sx1 - sx0 - 0.6) / 23.0, H * 0.45, 0.96), Vector3(0.1, 0.05, 0.03), Mat3D.glow(Color("#ffe8c0"), 2.5))
+	Mat3D.box(self, Vector3((sx0 + sx1) * 0.5, H + 0.01, 0.9), Vector3(sx1 - sx0, 0.03, 0.05), Mat3D.color(Color("#d8b24a"), 0.4, 0.6))
+	StageFx.bulbs(self, [[Vector3(sx0 + 0.3, H * 0.45, 1.0), Vector3(sx1 - 0.2, H * 0.45, 1.0)]], 0.5, 0.05)
 	# House light and a wash on the panel.
-	_omni(Vector3(0, 6, 3), Color("#c8b8ff"), 1.0, 16.0)
-	_omni(Vector3(-3.5, 4.5, 0.5), Color("#e8dcff"), 1.2, 7.0)
-	_omni(Vector3(4.8, 4.5, 0.0), Color("#aac8ff"), 0.9, 6.0)
+	_omni(Vector3(0, 5.5, 3.5), Color("#ffd2ae"), 1.0, 14.0)
+	_omni(Vector3(-3.5, 3.6, 0.2), Color("#ffdfba"), 1.5, 6.5)
+	_omni(Vector3(4.8, 3.6, -0.2), Color("#ff8a5a"), 1.5, 5.5)
 
 
 func _omni(p: Vector3, c: Color, e: float, r: float) -> OmniLight3D:
@@ -194,14 +196,15 @@ func _build_panel_furniture() -> void:
 	var x0 := lx(desk.position.x)
 	var x1 := lx(desk.end.x)
 	var cx := (x0 + x1) * 0.5
-	Mat3D.box(self, Vector3(cx, H + 0.4, Z_DESK), Vector3(x1 - x0, 0.8, 0.7), Mat3D.surface("dark_wood", Color("#b8a0d8"), 1.0))
-	Mat3D.box(self, Vector3(cx, H + 0.82, Z_DESK - 0.05), Vector3(x1 - x0 + 0.1, 0.05, 0.85), Mat3D.surface("dark_wood", Color("#8a78a8"), 1.0))
-	Mat3D.box(self, Vector3(cx, H + 0.15, Z_DESK + 0.36), Vector3(x1 - x0 - 0.2, 0.04, 0.02), Mat3D.glow(Color("#b88cff"), 2.0))
-	Mat3D.label(self, Vector3(x0 + 0.5, H + 0.5, Z_DESK + 0.36), "PANEL", 28, Color("#e0d0ff"), false, 3)
+	Mat3D.box(self, Vector3(cx, H + 0.4, Z_DESK), Vector3(x1 - x0, 0.8, 0.7), Mat3D.surface("dark_wood", Color("#c89a78"), 1.0))
+	Mat3D.box(self, Vector3(cx, H + 0.82, Z_DESK - 0.05), Vector3(x1 - x0 + 0.1, 0.05, 0.85), Mat3D.surface("dark_wood", Color("#8a6a55"), 1.0))
+	Mat3D.box(self, Vector3(cx, H + 0.15, Z_DESK + 0.36), Vector3(x1 - x0 - 0.2, 0.04, 0.02), Mat3D.glow(Color("#ffb347"), 2.0))
+	for i in range(int((x1 - x0) / 0.8)):
+		Mat3D.box(self, Vector3(x0 + 0.4 + i * 0.8, H + 0.45, Z_DESK + 0.355), Vector3(0.62, 0.42, 0.02), Mat3D.surface("dark_wood", Color("#7a5646"), 1.0))
 	for sp in _panel_seats():
 		var p: Vector3 = sp
-		Mat3D.box(self, p + Vector3(0, 0.25, -0.05), Vector3(0.55, 0.5, 0.5), Mat3D.surface("velour_velvet", Color("#5a4870"), 1.0))
-		Mat3D.box(self, p + Vector3(0, 0.75, -0.3), Vector3(0.55, 0.6, 0.1), Mat3D.surface("velour_velvet", Color("#5a4870"), 1.0))
+		Mat3D.box(self, p + Vector3(0, 0.25, -0.05), Vector3(0.55, 0.5, 0.5), Mat3D.surface("velour_velvet", Color("#7a2a2a"), 1.0))
+		Mat3D.box(self, p + Vector3(0, 0.75, -0.3), Vector3(0.55, 0.6, 0.1), Mat3D.surface("velour_velvet", Color("#7a2a2a"), 1.0))
 	# Tony's cue cards and water.
 	var hs: Vector3 = _panel_seats()[0]
 	Mat3D.box(self, Vector3(hs.x - 0.25, H + 0.86, Z_DESK + 0.05), Vector3(0.2, 0.01, 0.13), Mat3D.color(Color("#f0ead8"), 0.9))
@@ -262,13 +265,13 @@ func _sync_people() -> void:
 			_panel.append(_seat_person(CharacterArt.npc_look(col.to_html(false), bool(o.get("female", false)), str(o.get("name", "")).length() * 3 + i), p, str(o.get("name", "Guest")), col, (i + 1) % 2))
 		_table_mic(_people, Vector3(p.x + 0.15, H + 0.85, Z_DESK - 0.1))
 	var host := _char("partner_host")
-	_panel.append(_seat_person(_partner_look("partner_host"), seats[0], str(host.get("label", "Host")) + " · host", Color(str(host.get("color", "#e0d0ff")))))
+	_panel.append(_seat_person(_partner_look("partner_host"), seats[0], str(host.get("label", "Host")) + ", host", Color(str(host.get("color", "#e0d0ff")))))
 	_table_mic(_people, Vector3(seats[0].x + 0.15, H + 0.85, Z_DESK - 0.1))
 	var rb := _char("partner_redban")
 	var st: Dictionary = layout.get("redban_station", {})
 	if not st.is_empty():
 		var seat := _v(st.get("seat", [140, 412]))
-		_redban = _seat_person(_partner_look("partner_redban"), Vector3(lx(seat.x), H, Z_SEAT), str(rb.get("label", "Redban")) + " · sound", Color(str(rb.get("color", "#ff7a7a"))), 1 if occupants.size() % 2 == 0 else 0)
+		_redban = _seat_person(_partner_look("partner_redban"), Vector3(lx(seat.x), H, Z_SEAT), str(rb.get("label", "Redban")) + ", sound", Color(str(rb.get("color", "#ff7a7a"))), 1 if occupants.size() % 2 == 0 else 0)
 	# Whoever is at the mic.
 	_at_mic = null
 	if player_at_mic:
@@ -321,8 +324,8 @@ func _build_band() -> void:
 	var x1 := lx(rr.end.x)
 	var cx := (x0 + x1) * 0.5
 	var rh := 0.35
-	Mat3D.box(self, Vector3(cx, H + rh * 0.5, -2.6), Vector3(x1 - x0, rh, 2.4), Mat3D.surface("dark_wood", Color("#8a7ab0"), 1.0))
-	Mat3D.label(self, Vector3(x0 + 0.5, H + 0.17, -1.39), "BAND", 28, Color("#aac8ff"), false, 3)
+	Mat3D.box(self, Vector3(cx, H + rh * 0.5, -2.6), Vector3(x1 - x0, rh, 2.4), Mat3D.surface("dark_wood", Color("#8a6a55"), 1.0))
+	StageFx.bulbs(self, [[Vector3(x0 + 0.15, H + 0.17, -1.38), Vector3(x1, H + 0.17, -1.38)]], 0.4, 0.045)
 	var top := H + rh
 	var players: Array = layout.get("band", {}).get("players", [])
 	for i in range(players.size()):
@@ -378,46 +381,33 @@ func _build_center() -> void:
 	for i in range(6):
 		var slip := Mat3D.box(_bucket, Vector3(-0.12 + i * 0.05, 1.24 + (i % 2) * 0.03, -0.02 + (i % 3) * 0.03), Vector3(0.05, 0.08, 0.005), Mat3D.color(Color("#f8f4e0"), 0.9))
 		slip.rotation.z = (i - 2.5) * 0.2
-	Mat3D.label(_bucket, Vector3(0, 0.55, 0.05), "the bucket", 20, Color("#c8c8d0"), true, 4)
+	StageFx.halo(_bucket, Vector3(0, 1.15, 0), Vector2(1.6, 1.6), Color(1.0, 0.75, 0.4, 0.35))
 	var spot := SpotLight3D.new()
 	add_child(spot)
 	spot.look_at_from_position(Vector3(mx, 6.6, 3.5), Vector3(mx, H + 1.0, Z_MIC))
 	spot.light_color = Color("#fff0d8")
-	spot.light_energy = 6.0
+	spot.light_energy = 8.0
 	spot.spot_range = 14.0
 	spot.spot_angle = 14.0
 	spot.shadow_enabled = true
-	_cone(Vector3(mx, 6.6, 3.5), Vector3(mx, H, Z_MIC), 1.2, Color("#fff0d8"), 0.09)
+	StageFx.beam(self, Vector3(mx, 6.6, 3.5), Vector3(mx, H, Z_MIC), 1.45, Color("#ffe6c0"), 0.17)
+	StageFx.halo(self, Vector3(mx, H + 0.012, Z_MIC), Vector2(3.8, 3.8), Color(1.0, 0.85, 0.6, 0.3), true)
+	StageFx.dust(self, Vector3(mx, 3.2, 0.6), Vector3(3.5, 2.2, 2.0), Color("#ffe6c0"), 80)
+	var rim := SpotLight3D.new()
+	add_child(rim)
+	rim.look_at_from_position(Vector3(mx + 2.2, 5.6, Z_BACK + 0.8), Vector3(mx, H + 1.3, Z_MIC))
+	rim.light_color = Color("#ff5a3a")
+	rim.light_energy = 5.0
+	rim.spot_range = 9.0
+	rim.spot_angle = 20.0
+	StageFx.beam(self, Vector3(mx + 2.2, 5.6, Z_BACK + 0.8), Vector3(mx, H, Z_MIC), 1.0, Color("#ff5a3a"), 0.10)
 	var pspot := SpotLight3D.new()
 	add_child(pspot)
 	pspot.look_at_from_position(Vector3(-3.5, 6.6, 3.0), Vector3(-3.5, H + 1.2, Z_SEAT))
-	pspot.light_color = Color("#e8dcff")
-	pspot.light_energy = 3.0
+	pspot.light_color = Color("#ffe2c0")
+	pspot.light_energy = 4.0
 	pspot.spot_range = 14.0
 	pspot.spot_angle = 28.0
-
-
-func _cone(from: Vector3, to: Vector3, radius: float, col: Color, alpha: float) -> void:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(col, alpha)
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.08
-	cm.bottom_radius = radius
-	cm.height = from.distance_to(to)
-	cm.cap_top = false
-	cm.cap_bottom = false
-	var mi := MeshInstance3D.new()
-	mi.mesh = cm
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(mi)
-	var up := (from - to).normalized()
-	var side := up.cross(Vector3.FORWARD).normalized()
-	mi.transform = Transform3D(Basis(side, up, side.cross(up)), (from + to) * 0.5)
 
 
 func _build_audience() -> void:
@@ -430,9 +420,9 @@ func _build_audience() -> void:
 		for i in range(n):
 			spots.append(Vector3(-9.0 + 18.0 * (i + 0.5) / n, r * 0.22, 2.4 + r * 1.1))
 	for r in range(rows):
-		Mat3D.box(self, Vector3(0, r * 0.22 - 0.1, 2.4 + r * 1.1 + 0.3), Vector3(20, 0.2, 1.1), Mat3D.color(Color("#141220"), 0.9))
+		Mat3D.box(self, Vector3(0, r * 0.22 - 0.1, 2.4 + r * 1.1 + 0.3), Vector3(20, 0.2, 1.1), Mat3D.color(Color("#140e0f"), 0.9))
 	_crowd = Crowd3D.new()
-	_crowd.setup(spots, Color(str(aud.get("color", "#1c1a2a"))).darkened(0.3), Color("#b8a0ff"), true)
+	_crowd.setup(spots, Color(str(aud.get("color", "#1c1a2a"))).darkened(0.3), Color("#ff9a5a"), true, false)
 	add_child(_crowd)
 
 
@@ -451,10 +441,14 @@ func frame(phase: String, instant: bool = false) -> void:
 	if _cam_tween != null and _cam_tween.is_valid():
 		_cam_tween.kill()
 	if instant or reduced:
+		_phase = phase
 		cam.position = c["pos"]
 		_look = c["look"]
 		cam.look_at(_look, Vector3.UP)
 		return
+	if phase == _phase:
+		return
+	_phase = phase
 	_cam_tween = create_tween().set_parallel(true)
 	_cam_tween.tween_property(cam, "position", c["pos"], 0.9).set_trans(Tween.TRANS_SINE)
 	_cam_tween.tween_property(self, "_look", c["look"], 0.9).set_trans(Tween.TRANS_SINE)

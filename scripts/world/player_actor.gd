@@ -19,6 +19,15 @@ var moving: bool = false
 var look: Dictionary = {}
 
 
+## The player's look without needing an actor in the scene.
+static func look_of(db: ContentDB, s: GameState) -> Dictionary:
+	var pa := PlayerActor.new()
+	pa.configure(db, s)
+	var l := pa.look
+	pa.free()
+	return l
+
+
 func configure(db: ContentDB, s: GameState) -> void:
 	appearance = s.player.get("appearance", {})
 	var ap: Dictionary = db.appearance

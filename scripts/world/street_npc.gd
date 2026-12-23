@@ -17,12 +17,25 @@ var _last_x: float = 0.0
 
 func setup(id: String, npc: Dictionary) -> StreetNpc:
 	npc_id = id
-	var full := str(npc.get("name", id))
-	display_name = full.split("'")[1] if full.count("'") >= 2 else full.split(" ")[0]
+	display_name = short_name(npc)
 	body_color = Color(str(npc.get("color", "#888888")))
 	long_hair = str(npc.get("gender", "")) == "female"
-	look = CharacterArt.npc_look(str(npc.get("color", "#888888")), long_hair, id.length() * 7 + id.unicode_at(0))
+	look = look_for(id, npc)
 	return self
+
+
+static func look_for(id: String, npc: Dictionary) -> Dictionary:
+	var out := CharacterArt.npc_look(str(npc.get("color", "#888888")), str(npc.get("gender", "")) == "female", id.length() * 7 + id.unicode_at(0))
+	# Regulars have their own face; the seed only fills what is left out.
+	var own: Dictionary = npc.get("look", {})
+	for k in own:
+		out[k] = Color(str(own[k])) if k in ["skin", "hair", "outfit", "pants"] else int(own[k])
+	return out
+
+
+static func short_name(npc: Dictionary) -> String:
+	var full := str(npc.get("name", ""))
+	return full.split("'")[1] if full.count("'") >= 2 else full.split(" ")[0]
 
 
 func walk_to(target: Vector2, animate: bool) -> void:

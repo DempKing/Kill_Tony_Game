@@ -141,7 +141,7 @@
         535
       ],
       "color": "#1a1c3a",
-      "sign_color": "#b88cff",
+      "sign_color": "#86ecc8",
       "open_blocks": [
         0,
         1,
@@ -152,7 +152,7 @@
       "interior": {
         "wall": "#14142a",
         "floor": "#24203a",
-        "accent": "#b88cff"
+        "accent": "#86ecc8"
       },
       "start_known": true,
       "landmark": true

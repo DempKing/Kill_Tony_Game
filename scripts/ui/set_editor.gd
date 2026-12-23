@@ -10,7 +10,6 @@ var slot_seconds: int = 180
 var venue_id: String = ""
 var _list_box: VBoxContainer
 var _add_box: VBoxContainer
-var _analysis: RichTextLabel
 
 
 func setup(p_setlist: String, p_slot: int, p_venue: String) -> SetEditor:
@@ -27,60 +26,74 @@ func _build() -> void:
 	var s: GameState = Game.state
 	var db: ContentDB = Game.db
 	var entry: Dictionary = s.setlists.get(setlist_id, {"name": "Set", "jokes": []})
-	add_child(UiKit.label("%s%s" % [entry.get("name", "Set"), (" · slot %ds" % slot_seconds) if slot_seconds > 0 else ""], 22, UiKit.C_ACCENT))
 	var ids := SetRules.jokes_in(s, setlist_id)
 	var a := SetRules.analyze(s, db, ids, slot_seconds, venue_id)
-	_analysis = UiKit.rich(_analysis_text(a))
-	add_child(_analysis)
-	add_child(UiKit.label("Running order (opener first, closer last):", 18, UiKit.C_DIM))
-	_list_box = UiKit.vbox(4)
-	add_child(_list_box)
+	add_child(UiKit.title(str(entry.get("name", "Set")), 26, UiKit.C_ACCENT))
+	# Time used against the slot.
+	var secs := int(a["seconds"])
+	var row := UiKit.hbox(12)
+	add_child(row)
+	row.add_child(UiKit.icon_rect("clock", 22, UiKit.C_DIM))
+	if slot_seconds > 0:
+		var over := int(a["core_seconds"]) > slot_seconds
+		row.add_child(UiKit.meter(float(secs) / slot_seconds, UiKit.C_BAD if over else UiKit.C_ACCENT, 260, 12))
+		row.add_child(UiKit.bold("%s of %s" % [UiKit.clock(secs), UiKit.clock(slot_seconds)], 19, UiKit.C_BAD if over else UiKit.C_TEXT))
+	else:
+		row.add_child(UiKit.bold("%s, %d jokes" % [UiKit.clock(secs), int(a["count"])], 19))
+	row.add_child(UiKit.chip("Rehearsed %d%%" % int(a["avg_familiarity"])))
+	if venue_id != "" and int(a["exposure"]) > 0:
+		row.add_child(UiKit.chip("Heard here %d×" % int(a["exposure"]), UiKit.C_WARN))
+	for w in a["warnings"]:
+		add_child(UiKit.label(str(w), 17, UiKit.C_WARN))
+	var cols := UiKit.hbox(18)
+	add_child(cols)
+	_list_box = UiKit.vbox(6)
+	cols.add_child(UiKit.grow(_list_box))
+	_list_box.add_child(UiKit.heading("Set list"))
+	var pp := UiKit.paper()
+	_list_box.add_child(pp)
+	var list := UiKit.vbox(4)
+	pp.add_child(list)
 	for i in range(ids.size()):
-		var jid: String = ids[i]
-		var joke: Dictionary = s.jokes[jid]
-		var row := UiKit.hbox(6)
-		var secs := JokeRules.seconds_of(db, joke)
-		var role := "Opener · " if i == 0 else ("Closer · " if i == ids.size() - 1 else "")
-		var lbl := UiKit.label("%d. %s%s  (%ds, fam %d)" % [i + 1, role, joke["title"], secs, int(joke.get("familiarity", 0))], 18)
-		lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(lbl)
-		row.add_child(UiKit.button("↑ Up", func(): _move(jid, -1), i > 0))
-		row.add_child(UiKit.button("↓ Down", func(): _move(jid, 1), i < ids.size() - 1))
-		row.add_child(UiKit.button("Remove", func(): _remove(jid)))
-		_list_box.add_child(row)
+		list.add_child(_line(i, str(ids[i]), ids.size()))
 	if ids.is_empty():
-		_list_box.add_child(UiKit.label("(empty)", 18, UiKit.C_DIM))
-	add_child(UiKit.label("Add material:", 18, UiKit.C_DIM))
-	_add_box = UiKit.vbox(4)
-	add_child(_add_box)
+		list.add_child(UiKit.hand("Nothing yet. Add a joke from the right.", 23, UiKit.C_INK_DIM))
+	_add_box = UiKit.vbox(6)
+	cols.add_child(UiKit.grow(_add_box))
+	_add_box.add_child(UiKit.heading("Add a joke"))
 	var any := false
 	for jid in s.jokes:
 		if ids.has(jid):
 			continue
 		var joke: Dictionary = s.jokes[jid]
-		var st := JokeRules.status_of(db, joke)
-		if st == "missing":
+		if JokeRules.status_of(db, joke) == "missing":
 			continue
 		any = true
-		var txt := "+ %s  (%ds, %s, quality %d)" % [joke["title"], JokeRules.seconds_of(db, joke), str(JokeRules.STATUS_LABEL[st]).to_lower(), int(JokeRules.quality_of(db, joke))]
 		var jid_c: String = jid
-		_add_box.add_child(UiKit.button(txt, func(): _add(jid_c)))
+		var b := UiKit.button("%s   %ds, writing %d" % [joke["title"], JokeRules.seconds_of(db, joke), int(JokeRules.quality_of(db, joke))], func(): _add(jid_c))
+		b.icon = UiKit.icon("plus")
+		b.clip_text = true
+		_add_box.add_child(b)
 	if not any:
-		_add_box.add_child(UiKit.label("No other complete jokes. Assemble one in the journal (premise + setup + punchline).", 18, UiKit.C_DIM))
+		_add_box.add_child(UiKit.label("No other finished jokes. Write one in the journal: premise, setup, punchline.", 17, UiKit.C_DIM))
 
 
-func _analysis_text(a: Dictionary) -> String:
-	var secs: int = int(a["seconds"])
-	var core: int = int(a["core_seconds"])
-	var col := "#8ef0a0" if core <= slot_seconds else "#ff8a8a"
-	var t := "[b]Length:[/b] [color=%s]%ds[/color] with extras / %ds core of %ds  ·  [b]Avg familiarity:[/b] %d" % [col, secs, core, slot_seconds, int(a["avg_familiarity"])]
-	if slot_seconds <= 0:
-		t = "[b]Length:[/b] %ds  ·  [b]Jokes:[/b] %d  ·  [b]Avg familiarity:[/b] %d" % [secs, int(a["count"]), int(a["avg_familiarity"])]
-	if venue_id != "":
-		t += "  ·  [b]Heard here before:[/b] %d" % int(a["exposure"])
-	for w in a["warnings"]:
-		t += "\n[color=#ffd27a]⚠ %s[/color]" % str(w)
-	return t
+func _line(i: int, jid: String, count: int) -> Control:
+	var s: GameState = Game.state
+	var joke: Dictionary = s.jokes[jid]
+	var row := UiKit.hbox(6)
+	var t := UiKit.hand("%d. %s" % [i + 1, joke["title"]], 24, UiKit.C_INK, false)
+	t.clip_text = true
+	row.add_child(UiKit.grow(t))
+	if count > 1 and (i == 0 or i == count - 1):
+		row.add_child(UiKit.bold("opener" if i == 0 else "closer", 15, Color("#a32a1c")))
+	row.add_child(UiKit.label("%ds" % JokeRules.seconds_of(Game.db, joke), 16, UiKit.C_INK_DIM, false))
+	for e in [["up", "Move up", func(): _move(jid, -1), i > 0], ["down", "Move down", func(): _move(jid, 1), i < count - 1], ["close", "Take out", func(): _remove(jid), true]]:
+		var b := UiKit.button("", e[2], bool(e[3]), str(e[1]))
+		b.theme_type_variation = "PaperButton"
+		b.icon = UiKit.icon(str(e[0]))
+		row.add_child(b)
+	return row
 
 
 func _ids() -> Array:

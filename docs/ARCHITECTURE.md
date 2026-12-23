@@ -39,6 +39,7 @@ res://
    - `StatsRules`: ledger, stats, the generic effects processor
    - `JokeRules`, `SetRules`, `WritingRules`: material
    - `PerformanceSim`: a stateful, seeded set
+   - `PerkRules`, `ChallengeRules`: XP, levels, perks, nightly goals
    - `JobRules`, `WorldRules`: day start, rent, NPC schedules, observations, events
    - `OpportunityRules`, `KillTonyRules`, `RewardRules`, `CareerRules`, `Relationships`
    - `GameSim`: the facade scenes call (actions, time, performances)
@@ -59,8 +60,11 @@ The rules didn't change: they still work in 2D "map pixels".
   `KtStage3D` places the panel, Redban's station, the mic, the bucket and the
   band from the x positions in `kill_tony_stage_layout.json`. Its cameras
   come from `cameras_3d`.
-- **UI** is unchanged: 2D `Control`s on a `CanvasLayer` over the 3D view.
-  Interiors are still 2D panels.
+- **Rooms:** `LocationPanel` shows `Interior3D` full screen with the actions
+  beside it. `Portrait` renders a `Character3D` head for menus.
+- **UI:** `Control`s built in code on a `CanvasLayer`. `UiKit` holds the palette
+  and helpers; `GameSettings` builds the theme. `PerformanceRunner` runs every
+  live show and emits signals the stage scenes listen to.
 
 ## Autoloads (in order)
 `GameSettings` → `PlatformService` → `Sfx` → `Game` → `SaveManager`.

@@ -29,7 +29,13 @@
           "I told my sister about you. She asked when you're on TV. No pressure."
         ]
       },
-      "gender": "female"
+      "gender": "female",
+      "look": {
+        "skin": "#c08a5e",
+        "hair": "#1d1a18",
+        "hair_style": 3,
+        "top": 3
+      }
     },
     {
       "id": "deshawn",
@@ -91,7 +97,13 @@
         ]
       },
       "workshop_gives": "tag",
-      "gender": "male"
+      "gender": "male",
+      "look": {
+        "skin": "#6f452c",
+        "hair": "#15110f",
+        "hair_style": 4,
+        "top": 2
+      }
     },
     {
       "id": "gus",
@@ -121,7 +133,13 @@
           "Take Thursday off if you need it. I've got you covered."
         ]
       },
-      "gender": "male"
+      "gender": "male",
+      "look": {
+        "skin": "#dba883",
+        "hair": "#8f8a84",
+        "hair_style": 0,
+        "top": 3
+      }
     },
     {
       "id": "rhonda",
@@ -150,7 +168,13 @@
           "Late show's yours if you want it. Don't make me regret it."
         ]
       },
-      "gender": "female"
+      "gender": "female",
+      "look": {
+        "skin": "#e0b08c",
+        "hair": "#a8462c",
+        "hair_style": 2,
+        "top": 4
+      }
     },
     {
       "id": "priya",
@@ -182,7 +206,13 @@
       },
       "workshop": true,
       "workshop_gives": "punchline",
-      "gender": "female"
+      "gender": "female",
+      "look": {
+        "skin": "#a56f48",
+        "hair": "#17120f",
+        "hair_style": 2,
+        "top": 2
+      }
     },
     {
       "id": "dusty",
@@ -219,7 +249,13 @@
           "I'm putting you up early tonight. Real crowd, not just comics."
         ]
       },
-      "gender": "male"
+      "gender": "male",
+      "look": {
+        "skin": "#d29a72",
+        "hair": "#6b4526",
+        "hair_style": 1,
+        "top": 1
+      }
     },
     {
       "id": "bea",
@@ -253,7 +289,13 @@
           "I've got a feature spot coming up. You're on my short list."
         ]
       },
-      "gender": "female"
+      "gender": "female",
+      "look": {
+        "skin": "#8a5a3c",
+        "hair": "#cfc9c0",
+        "hair_style": 3,
+        "top": 4
+      }
     },
     {
       "id": "lonnie",
@@ -295,7 +337,13 @@
           "I need an opener for a weekend run eventually. Stay sharp."
         ]
       },
-      "gender": "male"
+      "gender": "male",
+      "look": {
+        "skin": "#e2b692",
+        "hair": "#3a2a20",
+        "hair_style": 0,
+        "top": 4
+      }
     }
   ],
   "bucket_names": {

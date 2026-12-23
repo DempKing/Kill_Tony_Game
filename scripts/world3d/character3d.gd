@@ -2,9 +2,10 @@ class_name Character3D
 extends Node3D
 ## A 3D person: Quaternius' CC0 Universal Base Characters (male / female body)
 ## animated with clips from Quaternius' CC0 Universal Animation Library.
-## The base bodies come without clothes, so a shader paints the outfit from a
-## baked clothing mask (shirt / pants / shoes) in the look's colors and tints
-## the skin; a Quaternius hairstyle hangs off the head bone.
+## The base bodies come without clothes, so a shader dresses them: it reads the
+## rest-pose position baked by tools/bake_clothing_maps.py, puffs the mesh out
+## into loose fabric and draws one of five tops (look.top: tee, flannel, hoodie,
+## button-up, jacket), trousers and shoes. Hair hangs off the head bone.
 ##
 ## Uses the same `look` dictionaries as the 2D CharacterArt (skin, hair,
 ## outfit, pants, accent, hair_style, long_hair = female body), so creator
@@ -19,6 +20,7 @@ const ANIMS := DIR + "animations/ual_basic.res"
 ## Average color of the skin texture, used to re-tint it to any skin tone.
 const SKIN_AVG := Color(0.65, 0.465, 0.332)
 const HAIR_AVG := 0.56
+const FINGER_CURL := 1.1
 const HAIR_FILES := {
 	"male": ["Hair_SimpleParted", "Hair_SimpleParted", "Hair_Long", "Hair_Buns", "Hair_Buzzed"],
 	"female": ["Hair_SimpleParted", "Hair_Buns", "Hair_Long", "Hair_Buns", "Hair_BuzzedFemale"],
@@ -48,6 +50,8 @@ var _current: String = ""
 var _t: float = 0.0
 var _spine: int = -1
 var _head: int = -1
+var _arm: Array = []          # upperarm, lowerarm, hand (the mic arm)
+var _fingers: Array = []
 var _built: bool = false
 
 
@@ -80,23 +84,121 @@ static func _shaders() -> void:
 	_body_shader.code = """
 shader_type spatial;
 uniform sampler2D skin_tex : source_color, filter_linear_mipmap;
-uniform sampler2D mask_tex : filter_linear;
+uniform sampler2D pos_tex : filter_linear;      // rest-pose position, baked per body
 uniform vec4 skin_tint : source_color = vec4(1.0);
 uniform vec4 shirt : source_color = vec4(0.3, 0.4, 0.6, 1.0);
+uniform vec4 accent : source_color = vec4(0.8, 0.8, 0.8, 1.0);
 uniform vec4 pants : source_color = vec4(0.15, 0.15, 0.18, 1.0);
 uniform vec4 shoes : source_color = vec4(0.08, 0.08, 0.09, 1.0);
+uniform float body_h = 1.8;
+uniform int top = 0;   // 0 tee, 1 flannel, 2 hoodie, 3 button-up, 4 jacket
+uniform float rim = 0.05;
+varying vec3 rest;
+
+vec3 rest_at(vec2 uv) {
+	vec3 e = textureLod(pos_tex, uv, 0.0).rgb;
+	return vec3(e.r * 1.8 - 0.9, e.g * 1.8, e.b * 0.5 - 0.25);
+}
+float neck_line(float ax) {
+	float base = top == 2 ? 0.838 : 0.822;
+	return base + 0.022 * smoothstep(0.035, 0.09, ax);
+}
+// x = top, y = pants, z = shoes.
+vec3 cover(vec3 p) {
+	float ax = abs(p.x);
+	float yn = p.y / body_h;
+	float sleeve = top == 0 ? 0.355 : 0.615;
+	float torso = (1.0 - smoothstep(0.17, 0.18, ax)) * step(0.535, yn) * (1.0 - smoothstep(neck_line(ax) - 0.003, neck_line(ax) + 0.003, yn));
+	float arm = smoothstep(0.16, 0.17, ax) * (1.0 - smoothstep(sleeve - 0.004, sleeve + 0.004, ax)) * step(0.68, yn);
+	float shoe = 1.0 - smoothstep(0.052, 0.058, yn);
+	float leg = (1.0 - step(0.535, yn)) * (1.0 - shoe) * (1.0 - step(0.32, ax));
+	return vec3(max(torso, arm), leg, shoe);
+}
+float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+
+void vertex() {
+	rest = rest_at(UV);
+	vec3 c = cover(rest);
+	float yn = rest.y / body_h;
+	// Loose fabric: the top hangs off the chest, trousers widen toward the hem.
+	float bag = c.x * (top == 0 ? 0.012 : (top == 2 ? 0.026 : 0.02));
+	bag += c.x * 0.012 * (1.0 - smoothstep(0.53, 0.68, yn)) * (1.0 - step(0.2, abs(rest.x)));
+	bag += c.y * mix(0.024, 0.010, smoothstep(0.08, 0.5, yn));
+	bag += c.z * 0.008;
+	VERTEX += NORMAL * bag;
+	// Let the back of a loose top fall straight instead of hugging the waist.
+	float drop = c.x * step(rest.z, 0.0) * (1.0 - step(0.18, abs(rest.x)));
+	VERTEX -= NORMAL * drop * 0.02 * smoothstep(0.50, 0.53, yn) * (1.0 - smoothstep(0.53, 0.57, yn));
+	VERTEX += NORMAL * drop * 0.03 * smoothstep(0.56, 0.62, yn) * (1.0 - smoothstep(0.66, 0.74, yn));
+}
+
 void fragment() {
-	vec3 m = texture(mask_tex, UV).rgb;
+	vec3 p = rest;
+	float ax = abs(p.x);
+	float yn = p.y / body_h;
+	vec3 c = cover(p);
 	vec3 skin = texture(skin_tex, UV).rgb * skin_tint.rgb;
-	// Soft fold shading so flat cloth colors don't look painted on.
-	float fold = 0.88 + 0.12 * sin(UV.y * 180.0 + UV.x * 40.0);
+	float weave = 0.94 + 0.12 * hash(floor(p.xy * 420.0));
+	float front = step(0.0, p.z);
+	bool body = ax < 0.17;
+	vec3 cloth = shirt.rgb;
+	float rough = 0.92;
+	if (top == 1) {
+		// Flannel: two-way plaid.
+		vec2 g = body ? p.xy * 13.0 : vec2(p.x * 13.0, p.z * 13.0 + p.y * 13.0);
+		float h1 = step(0.55, fract(g.x));
+		float v1 = step(0.55, fract(g.y));
+		cloth = mix(shirt.rgb, shirt.rgb * 0.28, 0.5 * h1 + 0.5 * v1);
+		float line = max(step(0.93, fract(g.x + 0.25)), step(0.93, fract(g.y + 0.25)));
+		cloth = mix(cloth, accent.rgb, line * 0.6);
+	} else if (top == 2) {
+		// Hoodie: ribbed hem and cuffs, pocket, drawstrings.
+		if (yn < 0.56 || ax > 0.585) cloth *= 0.72 + 0.16 * step(0.5, fract(p.x * 90.0 + p.y * 60.0));
+		float pk = step(ax, 0.105) * step(0.585, yn) * step(yn, 0.655) * front;
+		cloth *= 1.0 - 0.14 * pk;
+		cloth *= 1.0 - 0.3 * front * step(abs(yn - 0.655), 0.0022) * step(ax, 0.105);
+		if (front > 0.5 && abs(ax - 0.035) < 0.0045 && yn > 0.735) cloth = accent.rgb;
+	} else if (top == 3) {
+		cloth *= 1.0 - 0.10 * step(0.8, fract((body ? p.x : p.y + p.z) * 34.0));
+		if (body && front > 0.5 && ax < 0.017) cloth *= 1.13;
+		if (body && front > 0.5 && length(vec2(p.x, (fract(p.y * 11.0) - 0.5) / 11.0)) < 0.0065) cloth = accent.rgb;
+		if (yn > 0.80 && body) cloth *= 1.12;
+	} else if (top == 0) {
+		if (body && front > 0.5 && yn > 0.68 && yn < 0.755) {
+			// A little chest print.
+			vec2 q = vec2(p.x, p.y - 0.718 * body_h);
+			float disc = 1.0 - smoothstep(0.046, 0.049, length(q));
+			float bar = step(abs(q.y + q.x * 0.5), 0.011);
+			cloth = mix(cloth, accent.rgb, disc * (1.0 - bar));
+		}
+		if (ax > 0.342) cloth *= 0.85;
+	}
+	if ((top == 1 || top == 4) && body && front > 0.5) {
+		// Worn open over a tee.
+		float gap = 0.052 + 0.03 * smoothstep(0.8, 0.55, yn);
+		float in_gap = 1.0 - smoothstep(gap - 0.003, gap + 0.003, ax);
+		cloth = mix(cloth, top == 4 ? accent.rgb : vec3(0.72, 0.70, 0.66), in_gap);
+		cloth *= 1.0 - 0.45 * smoothstep(gap - 0.016, gap, ax) * in_gap;
+	}
+	if (top == 4) {
+		if (yn < 0.565 || ax > 0.59) cloth *= 0.6;
+		rough = 0.62;
+	}
+	vec3 denim = pants.rgb * (0.86 + 0.28 * hash(floor(vec2(p.x + p.z, p.y) * 260.0)));
+	denim *= 1.0 + 0.25 * smoothstep(0.1, 0.0, abs(yn - 0.4)) * front;
+	denim *= 1.0 - 0.35 * step(yn, 0.066);
+	vec3 shoe = mix(shoes.rgb, vec3(0.82, 0.80, 0.76), step(yn, 0.013));
 	vec3 col = skin;
-	col = mix(col, shirt.rgb * fold, m.r);
-	col = mix(col, pants.rgb * fold, m.g);
-	col = mix(col, shoes.rgb, m.b);
+	col = mix(col, denim, c.y);
+	col = mix(col, cloth * weave, c.x);
+	col = mix(col, shoe, c.z);
+	// Contact shadow where the top hangs over the waistband.
+	col *= 1.0 - 0.45 * c.y * smoothstep(0.515, 0.535, yn);
 	ALBEDO = col;
-	ROUGHNESS = mix(0.55, 0.9, max(m.r, m.g));
+	ROUGHNESS = mix(0.5, rough, max(c.x, max(c.y, c.z)));
 	SPECULAR = 0.3;
+	float f = pow(1.0 - clamp(dot(NORMAL, VIEW), 0.0, 1.0), 3.0);
+	EMISSION = col * f * rim * 6.0;
 }
 """
 	_hair_shader = Shader.new()
@@ -137,18 +239,25 @@ func _build() -> void:
 	_skel = _body.get_node("Armature/Skeleton3D")
 	_spine = _skel.find_bone("spine_03")
 	_head = _skel.find_bone("Head")
+	_arm = [_skel.find_bone("upperarm_r"), _skel.find_bone("lowerarm_r"), _skel.find_bone("hand_r")]
+	for f in ["index", "middle", "ring", "pinky"]:
+		for k in range(1, 4):
+			_fingers.append(_skel.find_bone("%s_0%d_r" % [f, k]))
 	var hair_c := _col("hair", Color("#2a2420"))
 	# Body: skin + painted-on outfit.
 	var bm := ShaderMaterial.new()
 	bm.shader = _body_shader
 	var light := "T_Superhero_Female_Light_BaseColor.png" if g == "Female" else "T_Superhero_Male_Ligh.png"
 	bm.set_shader_parameter("skin_tex", _tex(DIR + "characters/" + light))
-	bm.set_shader_parameter("mask_tex", _tex(DIR + "characters/T_%s_ClothesMask.png" % g))
+	bm.set_shader_parameter("pos_tex", _tex(DIR + "characters/T_%s_BodyPos.png" % g))
+	bm.set_shader_parameter("body_h", 1.775 if g == "Female" else 1.8)
+	bm.set_shader_parameter("top", clampi(int(look.get("top", 0)), 0, 4))
+	bm.set_shader_parameter("accent", _col("accent", Color("#d8d4c8")))
 	var skin := _col("skin", Color("#d9a77f"))
 	bm.set_shader_parameter("skin_tint", Color(skin.r / SKIN_AVG.r, skin.g / SKIN_AVG.g, skin.b / SKIN_AVG.b))
 	bm.set_shader_parameter("shirt", _col("outfit", Color("#3a5f8f")))
 	bm.set_shader_parameter("pants", _col("pants", Color("#23232c")))
-	bm.set_shader_parameter("shoes", _col("pants", Color("#23232c")).darkened(0.55))
+	bm.set_shader_parameter("shoes", _col("shoes", Color("#1c1a1d")))
 	var hm := ShaderMaterial.new()
 	hm.shader = _hair_shader
 	hm.set_shader_parameter("hair_tex", _tex(DIR + "hair/T_Hair_1_BaseColor.png"))
@@ -177,18 +286,13 @@ func _build() -> void:
 			hm2.set_shader_parameter("hair_tex", _tex(DIR + "hair/T_Hair_%d_BaseColor.png" % (2 if hair_id in ["Hair_Long", "Hair_Buns"] else 1)))
 			(mi as MeshInstance3D).material_override = hm2
 	# Microphone in the right hand.
-	var hand := BoneAttachment3D.new()
-	hand.bone_name = "hand_r"
-	_skel.add_child(hand)
 	_mic = Node3D.new()
-	hand.add_child(_mic)
-	_mic.position = Vector3(0.02, 0.08, 0.04)
-	_mic.rotation = Vector3(0.0, 0.0, -1.2)
+	_skel.add_child(_mic)
 	var handle := MeshInstance3D.new()
 	var cm := CylinderMesh.new()
 	cm.top_radius = 0.018
 	cm.bottom_radius = 0.014
-	cm.height = 0.18
+	cm.height = 0.2
 	handle.mesh = cm
 	handle.material_override = Mat3D.color(Color("#202024"), 0.4, 0.6)
 	_mic.add_child(handle)
@@ -255,8 +359,59 @@ func _process(delta: float) -> void:
 	_play(_wanted())
 	_mic.visible = mic_hand
 	_anim.advance(0.0 if reduced and not walking else delta)
+	if mic_hand:
+		_hold_mic()
 	# Laughing: a procedural bob of the upper body on top of the clip.
 	if bounce > 0.05 and not reduced and _spine >= 0:
 		var b := absf(sin(_t * 9.0 + position.x)) * 0.12 * bounce
 		var q := _skel.get_bone_pose_rotation(_spine)
 		_skel.set_bone_pose_rotation(_spine, q * Quaternion(Vector3.RIGHT, -b))
+
+
+## Two-bone IK: brings the right hand up so the mic sits at the mouth whatever
+## the body clip is doing, curls the fingers and lines the mic up.
+func _hold_mic() -> void:
+	if _arm.has(-1) or _head < 0:
+		return
+	var head := _skel.get_bone_global_pose(_head)
+	var face := (head.basis * _skel.get_bone_global_rest(_head).basis.inverse()).orthonormalized()
+	var mouth := head.origin + face * Vector3(0.0, 0.015, 0.14)
+	var target := mouth + face * Vector3(-0.055, -0.15, 0.075)
+	var a := _skel.get_bone_global_pose(_arm[0])
+	var b := _skel.get_bone_global_pose(_arm[1])
+	var c := _skel.get_bone_global_pose(_arm[2])
+	var l1 := a.origin.distance_to(b.origin)
+	var l2 := b.origin.distance_to(c.origin)
+	var to := target - a.origin
+	var d := clampf(to.length(), 0.05, (l1 + l2) * 0.995)
+	var dir := to.normalized()
+	var pole := (Vector3(-0.75, -1.0, 0.1) - dir * Vector3(-0.75, -1.0, 0.1).dot(dir)).normalized()
+	var x := (l1 * l1 - l2 * l2 + d * d) / (2.0 * d)
+	var elbow := a.origin + dir * x + pole * sqrt(maxf(0.0, l1 * l1 - x * x))
+	_aim_bone(_arm[0], b.origin - a.origin, elbow - a.origin)
+	b = _skel.get_bone_global_pose(_arm[1])
+	c = _skel.get_bone_global_pose(_arm[2])
+	_aim_bone(_arm[1], c.origin - b.origin, target - b.origin)
+	for i in range(_fingers.size()):
+		if _fingers[i] >= 0:
+			var rest := _skel.get_bone_rest(_fingers[i]).basis.get_rotation_quaternion()
+			_skel.set_bone_pose_rotation(_fingers[i], rest * Quaternion(Vector3.FORWARD, FINGER_CURL))
+	var hand := _skel.get_bone_global_pose(_arm[2])
+	var palm := hand.origin + (hand.basis.y.normalized()) * 0.075
+	var up := (mouth - palm).normalized()
+	var side := up.cross(Vector3.BACK).normalized()
+	_mic.transform = Transform3D(Basis(side, up, side.cross(up)), palm + up * 0.04)
+
+
+func _aim_bone(bone: int, from: Vector3, to: Vector3) -> void:
+	var g := _skel.get_bone_global_pose(bone)
+	var q := Quaternion(from.normalized(), to.normalized())
+	g.basis = Basis(q) * g.basis
+	_skel.set_bone_global_pose(bone, g)
+
+
+## Smaller name tags for close-up rooms.
+func set_tag_scale(k: float) -> void:
+	if _label != null:
+		_label.pixel_size = 0.01 * k
+		_label.position.y = 2.02

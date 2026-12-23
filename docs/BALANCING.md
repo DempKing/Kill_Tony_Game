@@ -113,3 +113,15 @@ Measured forecasts for a 3-city Texas run (`$25` clubs / `$40` theaters, $400 ma
 | Early (fame 8, rep 40) | about break-even | about −$13.9k (theaters also locked) |
 | Mid (fame 30, rep 60, 40 fans) | about +$5.9k | about +$13.6k |
 | Late (fame 50, rep 80, 150 fans) | about +$6.3k | about +$52.9k |
+
+## Live shows (`data/show/show.json`, `timing` in `balancing.json`)
+Median set scores over 120 seeded sets. "Good" picks the best delivery and
+mostly hits the beat; "careless" always plays it straight and mostly misses.
+
+| Comic | Open mic good / careless | Showcase good / careless | Kill Tony good / careless |
+|---|---|---|---|
+| New, three decent jokes | 71 / 59 | 67 / 54 | 71 / 68 |
+| Mid-career | 85 / 73 | 81 / 70 | 80 / 73 |
+| Pro | 96 / 89 | 94 / 87 | 89 / 84 |
+
+`expectations` is the main lever if a room feels too easy or too hard.

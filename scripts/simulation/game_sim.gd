@@ -596,7 +596,7 @@ static func apply_performance(s: GameState, db: ContentDB, ctx: Dictionary, summ
 		var joke: Dictionary = s.jokes.get(str(r["joke_id"]), {})
 		if joke.is_empty():
 			continue
-		joke["familiarity"] = mini(100, int(joke.get("familiarity", 0)) + int(g.get("familiarity_per_performance", 10)))
+		joke["familiarity"] = mini(100, int(joke.get("familiarity", 0)) + int(g.get("familiarity_per_performance", 10)) + int(PerkRules.fx(s, db, "familiarity")))
 		joke["test_count"] = int(joke.get("test_count", 0)) + 1
 		var ex: Dictionary = joke.get("exposure", {})
 		ex[venue_id] = int(ex.get(venue_id, 0)) + 1
@@ -616,12 +616,14 @@ static func apply_performance(s: GameState, db: ContentDB, ctx: Dictionary, summ
 	if bool(summary.get("crowd_work_used", false)):
 		StatsRules.add_skill(s, "crowd_work", float(g.get("crowd_work_when_used", 1.0)))
 	# Confidence, stress, energy.
-	StatsRules.change_confidence(s, int(round((score - 45.0) * float(g.get("confidence_scale", 0.25)))))
-	StatsRules.change_stress(s, db.bali("performance.stress_good", -6) if score >= 55.0 else db.bali("performance.stress_bad", 8))
+	var tough := PerkRules.fx(s, db, "thick_skin") > 0.0
+	var dconf := (score - 45.0) * float(g.get("confidence_scale", 0.25))
+	StatsRules.change_confidence(s, int(round(dconf * 0.5 if tough and dconf < 0.0 else dconf)))
+	StatsRules.change_stress(s, db.bali("performance.stress_good", -6) if score >= 55.0 else (0 if tough else db.bali("performance.stress_bad", 8)))
 	var drain := db.bali("performance.energy_cost", 12)
 	if str(s.player.get("style", "")) == "high_energy":
 		drain += int(db.bal("styles_effects.high_energy.energy_drain_extra", 4))
-	StatsRules.change_energy(s, -drain)
+	StatsRules.change_energy(s, -drain - int(summary.get("energy_spent", 0)))
 	# Reputation is earned by doing well where people notice.
 	var rep_gain := maxf(0.0, (score - 40.0)) * float(g.get("rep_scale", 0.06))
 	if str(venue.get("kind", "")) in ["showcase", "secret_show", "late_show"]:
@@ -640,6 +642,15 @@ static func apply_performance(s: GameState, db: ContentDB, ctx: Dictionary, summ
 			rd["trust"] = -3
 			notes.append("%s noticed you ran long." % db.character_name(host))
 		Relationships.change(s, host, rd)
+	# Comic XP, plus a bonus for tonight's goal.
+	var xp_gain := PerkRules.xp_for_set(db, score, str(venue.get("kind", "")), ctx.has("tour_leg"))
+	var goal: Dictionary = summary.get("challenge", {})
+	var goal_met := ChallengeRules.met(goal, summary)
+	if goal_met:
+		xp_gain += int(goal.get("xp", 0))
+	var levels := PerkRules.add_xp(s, db, xp_gain)
+	if levels > 0:
+		notes.append("Comic level %d! Pick a new perk." % PerkRules.level(s, db))
 	# Pay (exactly once per booking / performance).
 	var pay: int = int(ctx.get("pay", 0))
 	var cid: String = str(ctx.get("commitment_id", ""))
@@ -672,4 +683,4 @@ static func apply_performance(s: GameState, db: ContentDB, ctx: Dictionary, summ
 		var m := CareerRules.update(s, db)
 		if m != "":
 			notes.append(m)
-	return {"ok": true, "notes": notes}
+	return {"ok": true, "notes": notes, "xp": xp_gain, "levels": levels, "challenge_met": goal_met}
