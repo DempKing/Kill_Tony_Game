@@ -117,6 +117,10 @@ static func finish_shift(s: GameState, db: ContentDB, choices: Array) -> Diction
 		notes.append("Surge pay!")
 	tips = maxi(0, int(round(tips * mult)))
 	var costs: int = int(job.get("costs", 0))
+	var hustle := PerkRules.fx(s, db, "shift_pay")
+	if hustle > 0.0:
+		pay = int(round(pay * (1.0 + hustle)))
+		tips = int(round(tips * (1.0 + hustle)))
 	var total := maxi(0, pay + tips - costs)
 	StatsRules.add_cash(s, total, "%s shift" % job.get("name", job_id))
 	StatsRules.change_energy(s, int(job.get("energy", -20)))

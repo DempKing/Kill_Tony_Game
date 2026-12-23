@@ -306,7 +306,7 @@ func _answer(p: Dictionary, resp: Dictionary) -> void:
 func _rewards() -> void:
 	_frame("reward")
 	caption.text = "After the interview"
-	var iv := KillTonyRules.interview_score(db, night.get("answers", []))
+	var iv := minf(100.0, KillTonyRules.interview_score(db, night.get("answers", [])) + PerkRules.fx(s, db, "interview"))
 	var set_score := float(night.get("set_score", 0.0))
 	var out := KillTonyRules.resolve_rewards(s, db, int(night["day"]), set_score, iv)
 	var body := "Set: %d/100 (%s) · Interview: %d/100\n" % [int(set_score), night.get("set_tier", ""), int(iv)]

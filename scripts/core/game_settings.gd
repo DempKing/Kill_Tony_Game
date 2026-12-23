@@ -58,6 +58,9 @@ func _add_symbol_fallback() -> void:
 	if dv != null and base != null:
 		var fb: Array[Font] = [dv]
 		base.fallbacks = fb
+		for f in [UiKit.display_font(), UiKit.body_font(), UiKit.bold_font(), UiKit.hand_font()]:
+			if f != base:
+				(f as Font).fallbacks = fb
 
 
 func _ensure_buses() -> void:

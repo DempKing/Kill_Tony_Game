@@ -33,6 +33,8 @@ var partner: Dictionary = {}
 var stage_layout: Dictionary = {}
 var touring: Dictionary = {}
 var panel_comics: Dictionary = {}
+var show: Dictionary = {}          # moods, deliveries, hecklers, show goals
+var perks: Dictionary = {}
 var errors: Array = []
 
 
@@ -45,6 +47,10 @@ static func load_default() -> ContentDB:
 func load_all(root: String) -> void:
 	errors.clear()
 	balancing = _read_dict(root + "balancing/balancing.json")
+
+	show = _read_dict(root + "show/show.json")
+	for pk in _read_dict(root + "progression/perks.json").get("perks", []):
+		perks[str(pk["id"])] = pk
 
 	var mat: Dictionary = _read_dict(root + "material/components.json")
 	for f in mat.get("families", []):

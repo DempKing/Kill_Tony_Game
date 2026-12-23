@@ -17,6 +17,7 @@ var light_on: bool = false
 var reduced: bool = false
 var production: String = ""
 var show_light: bool = true
+var show_performer: bool = true
 
 var cam: Camera3D
 var _root: Node3D
@@ -28,6 +29,10 @@ var _light_glow: OmniLight3D
 var _beams: Array = []
 var _sign: Label3D
 var _t: float = 0.0
+var _cam_from := Vector3(0, 2.6, 9)
+var _look := Vector3(0.3, 1.7, -1.5)
+var _cam_tween: Tween
+var _shot: String = ""
 var _built_key: String = ""
 var _crowd_total: int = 0
 
@@ -36,7 +41,7 @@ const H := 0.6   # riser height
 
 func _ready() -> void:
 	cam = Camera3D.new()
-	cam.fov = 50.0
+	cam.fov = 44.0
 	add_child(cam)
 	cam.make_current()
 	rebuild()
@@ -59,6 +64,7 @@ func rebuild() -> void:
 	_root = Node3D.new()
 	add_child(_root)
 	_beams.clear()
+	_light_lamp = null
 	var back := Color(str(stage.get("backdrop", "#2a1a10")))
 	var light := Color(str(stage.get("light", "#ffcf8a")))
 	var floor_c := Color(str(stage.get("floor", "#1a1008")))
@@ -69,18 +75,33 @@ func rebuild() -> void:
 	var hw := 16.0 if wide else 9.0
 	# Early-career rooms (dive, cellar) are grimy; nicer rooms get clean carpet.
 	var grimy := style in ["dive", "cellar"]
-	var floor_mat: Material = Mat3D.surface("dirty_carpet", back.lightened(0.35), 0.5) if grimy else Mat3D.color(back.darkened(0.35), 0.9)
+	var floor_mat: Material = Mat3D.surface("dirty_carpet", Color("#7a6a5c"), 0.5) if grimy else Mat3D.color(back.darkened(0.35), 0.9)
 	Mat3D.box(_root, Vector3(0, -0.05, 6), Vector3(hw * 2, 0.1, 24), floor_mat)
 	if style != "arena":
 		for sx in [-1.0, 1.0]:
-			var wall_mat: Material = Mat3D.surface(_wall_tex(style), back.lightened(0.3), 0.4) if _wall_tex(style) != "" else Mat3D.color(back.lightened(0.15), 0.6)
+			var wall_mat: Material = Mat3D.surface(_wall_tex(style), back.lightened(0.45), 0.4) if _wall_tex(style) != "" else Mat3D.color(back.lightened(0.15), 0.6)
 			Mat3D.box(_root, Vector3(sx * hw, 3.5, 6), Vector3(0.2, 7, 24), wall_mat)
 		Mat3D.box(_root, Vector3(0, 7.0 if style != "cellar" else 4.6, 6), Vector3(hw * 2, 0.2, 24), Mat3D.color(back.darkened(0.7), 0.9))
+	# Back of the room (seen when the camera looks out at the crowd).
+	if not wide:
+		var top := 7.0 if style != "cellar" else 4.6
+		Mat3D.box(_root, Vector3(0, top * 0.5, 11.5), Vector3(hw * 2, top, 0.2), Mat3D.surface("plastered_wall" if _wall_tex(style) == "" else _wall_tex(style), back.lightened(0.4), 0.4))
+		Mat3D.box(_root, Vector3(-2.5, 0.6, 10.6), Vector3(9.0, 1.2, 0.7), Mat3D.surface("dark_wood", Color("#c89870"), 1.0))
+		for k in range(26):
+			_cyl(_root, Vector3(-6.4 + k * 0.31, 2.05 + (0.62 if k % 2 else 0.0), 11.2), 0.035, 0.06, 0.34, Mat3D.color(Color.from_hsv(fmod(0.06 + k * 0.13, 0.45), 0.75, 0.6), 0.15, 0.2))
+		for sy in [1.85, 2.47]:
+			Mat3D.box(_root, Vector3(-2.5, sy, 11.2), Vector3(8.4, 0.05, 0.3), Mat3D.surface("dark_wood", Color("#a07050"), 1.0))
+		_point(Vector3(-2.5, 3.0, 10.4), Color("#ffc070"), 1.8, 6.0)
+		var ex := Node3D.new()
+		ex.position = Vector3(5.4, 3.0, 11.35)
+		ex.rotation.y = PI
+		_root.add_child(ex)
+		StageFx.neon(ex, Vector3.ZERO, "EXIT", 60, Color("#ff3b2f"))
 	# Riser.
-	Mat3D.box(_root, Vector3(0, H * 0.5, -1.7), Vector3(12, H, 4.6), Mat3D.surface("wood_floor", floor_c.lightened(0.6), 0.5, 0.6))
+	Mat3D.box(_root, Vector3(0, H * 0.5, -1.7), Vector3(12, H, 4.6), Mat3D.surface("wood_floor", floor_c.lerp(Color("#c8b08c"), 0.72), 0.5, 0.42))
 	Mat3D.box(_root, Vector3(0, H * 0.5, 0.62), Vector3(12.1, H, 0.06), Mat3D.color(floor_c.darkened(0.4), 0.8))
-	for i in range(14):
-		Mat3D.box(_root, Vector3(-5.6 + i * 0.86, H * 0.4, 0.66), Vector3(0.12, 0.06, 0.04), Mat3D.glow(light, 2.0))
+	Mat3D.box(_root, Vector3(0, H + 0.01, 0.58), Vector3(12.0, 0.03, 0.05), Mat3D.color(Color("#d8b24a"), 0.4, 0.6))
+	StageFx.bulbs(_root, [[Vector3(-5.8, H * 0.45, 0.68), Vector3(5.9, H * 0.45, 0.68)]], 0.55, 0.05)
 	match style:
 		"lantern":
 			_lantern(back, light)
@@ -98,20 +119,34 @@ func rebuild() -> void:
 			_dive(back, light)
 	# Sign.
 	var sign_text := str(stage.get("sign", ""))
-	var fs := 120
-	while fs > 40 and ThemeDB.fallback_font.get_string_size(sign_text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x * 0.01 > 7.0:
-		fs -= 4
-	_sign = Mat3D.label(_root, Vector3(0, 4.7 if style != "cellar" else 3.6, -3.85), sign_text, fs, light.lightened(0.25), false, 14)
-	# Spotlight on the performer, plus a visible cone.
+	if sign_text != "":
+		_sign = StageFx.neon(_root, Vector3(0, 4.55 if style != "cellar" else 3.0, -3.42), sign_text, 150, _neon_color(style, light), 7.0)
+	# Key light on the performer, a visible beam, and a colored back light.
+	var lamp := Vector3(1.6, 6.2, 4.2) if style != "cellar" else Vector3(1.4, 4.3, 3.6)
+	var mark := Vector3(0.6, H, -1.2)
 	var spot := SpotLight3D.new()
 	_root.add_child(spot)
-	spot.look_at_from_position(Vector3(0.6, 6.5, 3.5), Vector3(0.6, H + 1.0, -1.2))
-	spot.light_color = light.lerp(Color.WHITE, 0.5)
-	spot.light_energy = 6.0
-	spot.spot_range = 14.0
-	spot.spot_angle = 16.0
+	spot.look_at_from_position(lamp, mark + Vector3(0, 0.9, 0))
+	spot.light_color = light.lerp(Color.WHITE, 0.62)
+	spot.light_energy = 7.5
+	spot.spot_range = 15.0
+	spot.spot_angle = 15.0
+	spot.spot_angle_attenuation = 0.6
 	spot.shadow_enabled = true
-	_cone(Vector3(0.6, 6.5, 3.5), Vector3(0.6, H, -1.2), 1.4, light, 0.10)
+	StageFx.par_can(_root, lamp, mark, light)
+	StageFx.beam(_root, lamp, mark, 1.55, light.lerp(Color.WHITE, 0.4), 0.16)
+	var back_lamp := Vector3(-2.6, 5.9 if style != "cellar" else 4.2, -3.2)
+	var rim := SpotLight3D.new()
+	_root.add_child(rim)
+	rim.look_at_from_position(back_lamp, mark + Vector3(0, 1.3, 0))
+	rim.light_color = _neon_color(style, light)
+	rim.light_energy = 5.0
+	rim.spot_range = 9.0
+	rim.spot_angle = 22.0
+	StageFx.par_can(_root, back_lamp, mark + Vector3(0, 1, 0), _neon_color(style, light))
+	StageFx.beam(_root, back_lamp, mark, 1.1, _neon_color(style, light), 0.10)
+	StageFx.halo(_root, mark + Vector3(0, 0.012, 0), Vector2(4.2, 4.2), Color(light, 0.30), true)
+	StageFx.dust(_root, Vector3(0.6, 3.0, 0.8), Vector3(3.0, 2.2, 2.5), light, 70)
 	# Mic stand (the mic is in hand), cable, stool with water.
 	var stand := _cyl(_root, Vector3(-0.1, H + 0.75, -1.0), 0.02, 0.02, 1.5, Mat3D.color(Color("#9a9aa4"), 0.3, 0.8))
 	stand.rotation.z = 0.05
@@ -123,21 +158,27 @@ func rebuild() -> void:
 		_cyl(_root, Vector3(2.0, H + 1.0, -1.9), 0.035, 0.035, 0.22, Mat3D.color(Color(0.7, 0.85, 1.0, 0.6), 0.1))
 	# Time light (open mics).
 	if show_light:
-		Mat3D.box(_root, Vector3(-4.9, 3.0, -3.85), Vector3(0.7, 1.0, 0.2), Mat3D.color(Color("#1a1414"), 0.6))
+		Mat3D.box(_root, Vector3(-4.3, 3.0, -3.66), Vector3(0.7, 1.0, 0.2), Mat3D.color(Color("#1a1414"), 0.6))
 		_light_lamp = MeshInstance3D.new()
 		var sph := SphereMesh.new()
 		sph.radius = 0.2
 		sph.height = 0.4
 		_light_lamp.mesh = sph
-		_light_lamp.position = Vector3(-4.9, 3.15, -3.72)
+		_light_lamp.position = Vector3(-4.3, 3.15, -3.5)
 		_root.add_child(_light_lamp)
-		_light_label = Mat3D.label(_root, Vector3(-4.9, 2.7, -3.74), "light", 22, Color("#806060"), false, 4)
+		_light_label = Mat3D.label(_root, Vector3(-4.3, 2.7, -3.54), "TIME", 26, Color("#a08070"), false, 4)
 		_light_glow = OmniLight3D.new()
-		_light_glow.position = Vector3(-4.9, 3.15, -3.2)
+		_light_glow.position = Vector3(-4.3, 3.15, -3.2)
 		_light_glow.light_color = Color(1, 0.15, 0.15)
 		_light_glow.omni_range = 4.0
 		_root.add_child(_light_glow)
 	# Performer.
+	if not show_performer:
+		_performer = null
+		_mic_on_stand()
+		_build_crowd(style, light)
+		_frame(style)
+		return
 	var look := player_look if not player_look.is_empty() else CharacterArt.look_from(player_colors)
 	_performer = Character3D.create(look)
 	_performer.mic_hand = true
@@ -162,37 +203,90 @@ func _wall_tex(style: String) -> String:
 
 
 func _environment(back: Color, light: Color, style: String) -> void:
-	var we := WorldEnvironment.new()
-	var env := Environment.new()
-	env.background_mode = Environment.BG_COLOR
-	env.background_color = back.darkened(0.85)
-	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	env.ambient_light_color = back.lightened(0.3)
-	env.ambient_light_energy = 0.55 if style != "arena" else 0.3
-	env.tonemap_mode = Environment.TONE_MAPPER_FILMIC
-	env.glow_enabled = true
-	env.glow_intensity = 0.6
-	we.environment = env
-	_root.add_child(we)
+	StageFx.room_environment(_root, back.darkened(0.88), back.lerp(light, 0.45).lerp(Color("#b9b4c8"), 0.55), 0.62 if style != "arena" else 0.4)
 	var house := OmniLight3D.new()
-	house.position = Vector3(0, 5.5, 4)
+	house.position = Vector3(0, 5.0, 4.5)
 	house.light_color = light
-	house.light_energy = 1.2
-	house.omni_range = 16.0
+	house.light_energy = 0.9
+	house.omni_range = 14.0
 	_root.add_child(house)
+	# Spill from the stage onto the first rows.
+	var spill := OmniLight3D.new()
+	spill.position = Vector3(0.6, 2.6, 0.9)
+	spill.light_color = light
+	spill.light_energy = 1.6
+	spill.omni_range = 5.5
+	_root.add_child(spill)
 
 
-func _frame(style: String) -> void:
-	match style:
-		"arena":
-			cam.position = Vector3(0, 6.5, 20)
-			cam.look_at(Vector3(0, 2.4, -2), Vector3.UP)
-		"theater":
-			cam.position = Vector3(0, 4.0, 14)
-			cam.look_at(Vector3(0.2, 2.0, -1.5), Vector3.UP)
-		_:
-			cam.position = Vector3(0, 2.6, 9.0)
-			cam.look_at(Vector3(0.3, 1.7, -1.5), Vector3.UP)
+static func _neon_color(style: String, light: Color) -> Color:
+	return Color(str({"dive": "#ff5a36", "lantern": "#ffb02e", "cellar": "#ff3d9a", "secret": "#4fb4ff", "road_club": "#ff8a2a", "theater": "#ffc24a", "arena": "#ff4a3d"}.get(style, light.to_html(false))))
+
+
+func _mic_on_stand() -> void:
+	var m := _cyl(_root, Vector3(-0.07, H + 1.55, -1.0), 0.03, 0.018, 0.2, Mat3D.color(Color("#1c1c20"), 0.35, 0.6))
+	m.rotation.x = 0.5
+	var s := MeshInstance3D.new()
+	var sm := SphereMesh.new()
+	sm.radius = 0.045
+	sm.height = 0.09
+	s.mesh = sm
+	s.material_override = Mat3D.color(Color("#a8a8b2"), 0.25, 0.9)
+	s.position = Vector3(-0.07, H + 1.65, -0.95)
+	_root.add_child(s)
+
+
+func _frame(_style: String) -> void:
+	_shot = ""
+	shot("wide", true)
+
+
+## Camera positions. "set" is the working shot (room for the cards at the
+## bottom), "close" pushes in for a punchline, "crowd" looks back at the house.
+func camera_for(shot_id: String) -> Array:
+	var style: String = str(stage.get("style", "dive"))
+	var big := style in ["theater", "arena"]
+	match shot_id:
+		"set":
+			return [Vector3(1.35, 2.05, 3.5), Vector3(0.6, 0.98, -1.2), 42.0]
+		"close":
+			return [Vector3(-0.1, 2.0, 1.7), Vector3(0.6, 1.5, -1.2), 38.0]
+		"crowd":
+			if big:
+				return [Vector3(-1.6, 3.0, -2.9), Vector3(1.2, 1.5, 6.0), 52.0]
+			return [Vector3(-0.9, 2.55, -2.7), Vector3(1.3, 1.15, 4.2), 50.0]
+		"side":
+			return [Vector3(-4.4, 1.9, 2.2), Vector3(0.9, 1.25, -1.0), 42.0]
+	if style == "arena":
+		return [Vector3(-1.2, 4.6, 13.5), Vector3(0.2, 3.5, -2), 58.0]
+	if style == "theater":
+		return [Vector3(-0.8, 3.7, 10.5), Vector3(0.2, 2.7, -1.5), 54.0]
+	return [Vector3(-0.6, 2.5, 8.6), Vector3(0.3, 1.9, -1.5), 50.0]
+
+
+func shot(shot_id: String, instant: bool = false, seconds: float = 0.9) -> void:
+	if _shot == shot_id and not instant:
+		return
+	_shot = shot_id
+	var c := camera_for(shot_id)
+	if _cam_tween != null and _cam_tween.is_valid():
+		_cam_tween.kill()
+	if instant or reduced or not is_inside_tree():
+		_cam_from = c[0]
+		_look = c[1]
+		cam.fov = c[2]
+		_place_camera()
+		return
+	_cam_tween = create_tween().set_parallel(true)
+	_cam_tween.tween_property(self, "_cam_from", c[0], seconds).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_property(self, "_look", c[1], seconds).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	_cam_tween.tween_property(cam, "fov", c[2], seconds).set_trans(Tween.TRANS_CUBIC)
+
+
+func _place_camera() -> void:
+	var drift := Vector3.ZERO if reduced else Vector3(sin(_t * 0.23) * 0.09, sin(_t * 0.31) * 0.04, 0.0)
+	cam.position = _cam_from + drift
+	cam.look_at(_look, Vector3.UP)
 
 
 func _build_crowd(style: String, light: Color) -> void:
@@ -220,7 +314,7 @@ func _build_crowd(style: String, light: Color) -> void:
 			spots.append(Vector3(x, rise, 2.3 + r * gap))
 	# Fill from the front rows first, spread evenly within each row.
 	_crowd = Crowd3D.new()
-	_crowd.setup(spots, Color("#0e0c14"), light, true)
+	_crowd.setup(spots, Color("#0e0c14"), light.lerp(_neon_color(style, light), 0.4), style != "arena", style not in ["theater", "arena", "cellar"])
 	_root.add_child(_crowd)
 	_crowd_total = spots.size()
 	_crowd.set_count(_shown())
@@ -232,7 +326,7 @@ func _build_crowd(style: String, light: Color) -> void:
 # --- Room styles ---------------------------------------------------------
 
 func _dive(back: Color, light: Color) -> void:
-	Mat3D.box(_root, Vector3(0, 3.5, -4.0), Vector3(18, 7, 0.2), Mat3D.surface("red_brick_03", Color("#e0b0a0"), 0.6))
+	Mat3D.box(_root, Vector3(0, 3.5, -4.0), Vector3(18, 7, 0.2), Mat3D.surface("red_brick_03", Color("#c08a76"), 0.6))
 	# Bar along the right wall with Poly Haven bar chairs and bottles.
 	Mat3D.box(_root, Vector3(7.6, 0.55, 3.5), Vector3(1.0, 1.1, 8.0), Mat3D.surface("dark_wood", Color("#c89870"), 1.0))
 	Mat3D.box(_root, Vector3(7.6, 1.12, 3.5), Vector3(1.2, 0.06, 8.2), Mat3D.surface("dark_wood", Color("#a07050"), 1.0))
@@ -246,14 +340,21 @@ func _dive(back: Color, light: Color) -> void:
 		bottles.position = Vector3(7.7, 1.15, 2.0)
 		bottles.rotation.y = PI * 0.5
 		_root.add_child(bottles)
-	var neon := Mat3D.label(_root, Vector3(8.85, 3.2, 3.0), "COLD BEER", 64, Color("#40d0ff"), false, 4)
-	neon.rotation.y = -PI * 0.5
-	_point(Vector3(8.4, 3.2, 3.0), Color("#40d0ff"), 1.0, 4.0)
+	var neon_n := Node3D.new()
+	neon_n.position = Vector3(-6.7, 2.9, -3.78)
+	_root.add_child(neon_n)
+	StageFx.neon(neon_n, Vector3.ZERO, "COLD BEER", 62, Color("#2ec8ff"))
+	_posters([Vector3(4.3, 2.6, -3.88), Vector3(5.5, 2.45, -3.88), Vector3(6.6, 2.7, -3.88)])
+	_point(Vector3(-6.7, 2.9, -3.0), Color("#2ec8ff"), 1.3, 3.6)
 	# String bulbs across the back.
-	for i in range(19):
-		var x := -8.5 + i * 0.95
-		var b := _cyl(_root, Vector3(x, 6.1 - 0.35 * absf(sin(i * 0.9)), -3.7), 0.07, 0.07, 0.12, Mat3D.glow(light, 3.0))
-		b.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var strings: Array = []
+	for i in range(8):
+		var x0 := -8.6 + i * 2.15
+		for k in range(4):
+			var u0 := k / 4.0
+			var u1 := (k + 1) / 4.0
+			strings.append([Vector3(x0 + 2.15 * u0, 6.2 - sin(u0 * PI) * 0.45, -3.6), Vector3(x0 + 2.15 * u1, 6.2 - sin(u1 * PI) * 0.45, -3.6)])
+	StageFx.bulbs(_root, strings, 0.5, 0.055)
 	for x in [-4.0, 4.0]:
 		var lamp := ModelLib.instance("hanging_industrial_lamp")
 		if lamp != null:
@@ -281,7 +382,7 @@ func _lantern(back: Color, light: Color) -> void:
 
 
 func _cellar(back: Color, light: Color) -> void:
-	Mat3D.box(_root, Vector3(0, 2.3, -4.0), Vector3(18, 4.6, 0.2), Mat3D.surface("concrete_wall_003", Color("#8a8894"), 0.5))
+	Mat3D.box(_root, Vector3(0, 2.3, -4.0), Vector3(18, 4.6, 0.2), Mat3D.surface("concrete_wall_003", Color("#8a8894"), 0.16))
 	for y in [4.1, 3.8]:
 		var pipe := _cyl(_root, Vector3(0, y, -3.6), 0.12, 0.12, 18.0, Mat3D.color(Color("#5a5a60"), 0.4, 0.7))
 		pipe.rotation.z = PI * 0.5
@@ -334,21 +435,42 @@ func _arena(back: Color, light: Color) -> void:
 	Mat3D.box(_root, Vector3(0, 8.0, -1.5), Vector3(20, 0.35, 0.35), truss)
 	for sx in [-10.0, 10.0]:
 		Mat3D.box(_root, Vector3(sx, 4.0, -1.5), Vector3(0.35, 8.0, 0.35), truss)
+	for sx in [-8.0, 0.0, 8.0]:
+		_point(Vector3(sx, 6.0, 6.0), Color("#7a5cff") if sx != 0.0 else light, 2.2, 12.0)
+	_point(Vector3(-8.8, 5.2, -2.4), light, 1.6, 4.5)
+	_point(Vector3(8.8, 5.2, -2.4), light, 1.6, 4.5)
 	var beams := {"minimal": 2, "standard": 6, "spectacle": 12}.get(production, 6) as int
 	for i in range(beams):
 		var x := -9.0 + i * (18.0 / maxf(1.0, beams - 1))
 		var col := Color.from_hsv(fmod(0.62 + i * 0.07, 1.0), 0.6, 1.0)
-		var cone := _cone(Vector3(x, 7.8, -1.5), Vector3(x * 0.4, 0.0, 4.0), 1.6, col, 0.08)
+		var cone := StageFx.beam(_root, Vector3(x, 7.8, -1.5), Vector3(x * 0.4, 0.0, 4.0), 1.9, col, 0.30)
 		_beams.append([cone, x])
 	if production != "minimal":
 		for sx in [-11.0, 11.0]:
-			Mat3D.box(_root, Vector3(sx, 5.0, -2.5), Vector3(6.4, 3.8, 0.2), Mat3D.color(Color("#101828"), 0.4))
-			Mat3D.box(_root, Vector3(sx, 5.0, -2.38), Vector3(6.0, 3.4, 0.04), Mat3D.glow(light.darkened(0.55), 1.0))
+			Mat3D.box(_root, Vector3(sx * 0.8, 5.2, -4.1), Vector3(5.2, 3.8, 0.2), Mat3D.color(Color("#101828"), 0.4))
+			Mat3D.box(_root, Vector3(sx * 0.8, 5.2, -3.98), Vector3(4.9, 3.5, 0.04), Mat3D.glow(Color("#2b2350").lerp(light, 0.12), 0.9))
 			var mini := Character3D.create(player_look if not player_look.is_empty() else CharacterArt.look_from(player_colors))
 			mini.scale = Vector3.ONE * 1.6
-			mini.position = Vector3(sx, 3.3, -2.3)
+			mini.position = Vector3(sx * 0.8, 3.5, -3.6)
 			mini.mic_hand = true
-			_root.add_child(mini)
+			if show_performer:
+				_root.add_child(mini)
+			else:
+				mini.free()
+
+
+## Old gig posters: paper, a color block and a couple of ink bars.
+func _posters(spots: Array) -> void:
+	var inks := ["#c23b2a", "#d9a02a", "#2a6f7a", "#7a3b6f"]
+	for i in range(spots.size()):
+		var n := Node3D.new()
+		n.position = spots[i]
+		n.rotation.z = [-0.05, 0.04, -0.02, 0.06][i % 4]
+		_root.add_child(n)
+		Mat3D.box(n, Vector3.ZERO, Vector3(0.82, 1.15, 0.02), Mat3D.color(Color("#d8cba8"), 0.95))
+		Mat3D.box(n, Vector3(0, 0.16, 0.012), Vector3(0.7, 0.62, 0.01), Mat3D.color(Color(inks[i % 4]), 0.95))
+		for k in range(3):
+			Mat3D.box(n, Vector3(0, -0.26 - k * 0.09, 0.012), Vector3(0.62 - k * 0.14, 0.04, 0.01), Mat3D.color(Color("#2a2420"), 0.95))
 
 
 # --- Helpers -------------------------------------------------------------
@@ -376,41 +498,9 @@ func _point(pos: Vector3, col: Color, energy: float, rng: float) -> void:
 	_root.add_child(l)
 
 
-## A soft additive light cone from `from` to `to`.
-func _cone(from: Vector3, to: Vector3, radius: float, col: Color, alpha: float) -> MeshInstance3D:
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.albedo_color = Color(col, alpha)
-	var len := from.distance_to(to)
-	var cm := CylinderMesh.new()
-	cm.top_radius = 0.08
-	cm.bottom_radius = radius
-	cm.height = len
-	cm.radial_segments = 20
-	cm.cap_top = false
-	cm.cap_bottom = false
-	var mi := MeshInstance3D.new()
-	mi.mesh = cm
-	mi.material_override = mat
-	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_root.add_child(mi)
-	_aim(mi, from, to)
-	return mi
-
-
-func _aim(mi: Node3D, from: Vector3, to: Vector3) -> void:
-	var dir := (to - from).normalized()
-	var up := -dir   # cylinder +Y points at the narrow top (the source)
-	var side := up.cross(Vector3.FORWARD if absf(up.dot(Vector3.FORWARD)) < 0.95 else Vector3.RIGHT).normalized()
-	var fwd := side.cross(up).normalized()
-	mi.transform = Transform3D(Basis(side, up, fwd), (from + to) * 0.5)
-
-
 func _process(delta: float) -> void:
 	_t += delta
+	_place_camera()
 	reaction = move_toward(reaction, 0.0, delta * 0.35)
 	if _crowd != null:
 		_crowd.reaction = maxf(_crowd.reaction, reaction)
@@ -425,8 +515,8 @@ func _process(delta: float) -> void:
 		_performer.set_expression(expr)
 	if _light_lamp != null:
 		_light_lamp.material_override = Mat3D.glow(Color("#ff2a2a"), 3.0) if light_on else Mat3D.color(Color("#3a1010"), 0.5)
-		_light_label.text = "LIGHT ON" if light_on else "light"
-		_light_label.modulate = Color.WHITE if light_on else Color("#806060")
+		_light_label.text = "WRAP UP" if light_on else "TIME"
+		_light_label.modulate = Color.WHITE if light_on else Color("#a08070")
 		_light_glow.visible = light_on
 	if _sign != null and str(stage.get("style", "")) == "cellar" and not reduced:
 		_sign.modulate.a = 0.75 + 0.25 * sin(_t * 3.0)
@@ -434,4 +524,4 @@ func _process(delta: float) -> void:
 		for b in _beams:
 			var cone: MeshInstance3D = b[0]
 			var x: float = b[1]
-			_aim(cone, Vector3(x, 7.8, -1.5), Vector3(x * 0.4 + sin(_t * 0.8 + x) * 3.0, 0.0, 4.0))
+			StageFx.aim(cone, Vector3(x, 7.8, -1.5), Vector3(x * 0.4 + sin(_t * 0.8 + x) * 3.0, 0.0, 4.0))

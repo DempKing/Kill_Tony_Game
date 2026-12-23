@@ -357,5 +357,50 @@
   "stats_clamp": {
     "min": 0,
     "max": 100
+  },
+  "timing": {
+    "base_window": 0.13,
+    "familiarity_window": 0.07,
+    "delivery_window": 0.05,
+    "nerves_window": 0.05,
+    "perfect_fraction": 0.38,
+    "sweep_seconds": 1.7,
+    "perfect_score": 10.0,
+    "good_score": 4.0,
+    "off_score": -3.0,
+    "miss_score": -8.0
+  },
+  "heckles": {
+    "base_chance": 0.12,
+    "mood_bonus": {
+      "rowdy": 0.16,
+      "restless": 0.08,
+      "cold": 0.02,
+      "attentive": 0.0,
+      "hot": 0.04
+    },
+    "max_per_set": 2,
+    "target": 36,
+    "win_momentum": 8,
+    "win_bonus": 5,
+    "lose_momentum": -7,
+    "lose_bonus": -3,
+    "seconds": 8,
+    "min_slot": 120
+  },
+  "leveling": {
+    "xp_base": 60,
+    "xp_step": 40,
+    "max_level": 13,
+    "score_scale": 0.6,
+    "venue_mult": {
+      "open_mic": 1.0,
+      "showcase": 1.4,
+      "late_show": 1.4,
+      "secret_show": 1.8,
+      "kill_tony": 2.0,
+      "tour": 1.5
+    },
+    "choices": 3
   }
 }

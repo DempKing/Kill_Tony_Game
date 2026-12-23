@@ -68,7 +68,7 @@ static func pity_ready(s: GameState, db: ContentDB, family: String) -> bool:
 static func chance(s: GameState, db: ContentDB, family: String, bonus: float) -> float:
 	if pity_ready(s, db, family):
 		return 1.0
-	var c := db.balf("writing.base_chance", 0.4) + StatsRules.skill(s, "writing") / db.balf("writing.skill_divisor", 150.0) + float(s.confidence) / db.balf("writing.confidence_divisor", 400.0) + bonus
+	var c := db.balf("writing.base_chance", 0.4) + StatsRules.skill(s, "writing") / db.balf("writing.skill_divisor", 150.0) + float(s.confidence) / db.balf("writing.confidence_divisor", 400.0) + bonus + PerkRules.fx(s, db, "writing_chance")
 	return clampf(c, db.balf("writing.min_chance", 0.1), db.balf("writing.max_chance", 0.9))
 
 

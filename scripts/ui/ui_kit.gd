@@ -11,6 +11,34 @@ const C_WARN := Color("#ffd27a")
 const C_ACCENT := Color("#b88cff")
 
 
+static var _fonts: Dictionary = {}
+
+
+static func _font(file: String) -> Font:
+	if not _fonts.has(file):
+		var p := "res://assets/fonts/" + file
+		_fonts[file] = load(p) if ResourceLoader.exists(p) else ThemeDB.fallback_font
+	return _fonts[file]
+
+
+## Condensed marquee lettering for titles and signs.
+static func display_font() -> Font:
+	return _font("Anton-Regular.ttf")
+
+
+static func body_font() -> Font:
+	return _font("Barlow-Medium.ttf")
+
+
+static func bold_font() -> Font:
+	return _font("Barlow-Bold.ttf")
+
+
+## The comic's handwriting: jokes, notes and set lists.
+static func hand_font() -> Font:
+	return _font("PatrickHand-Regular.ttf")
+
+
 static func label(text: String, size: int = 20, color: Color = C_TEXT, wrap: bool = true) -> Label:
 	var l := Label.new()
 	l.text = text

@@ -9,6 +9,8 @@ extends RefCounted
 ##        mic_hand (bool), seated (bool), expression ("neutral"|"smile"|"laugh"|"nervous"|"flat")}
 
 const HAIR_STYLES: Array = ["Short crop", "Curly", "Long", "Bun", "Buzz"]
+## 3D outfits (Character3D.look.top).
+const TOPS: Array = ["T-shirt", "Flannel", "Hoodie", "Button-up", "Jacket"]
 
 
 static func look_from(colors: Dictionary, appearance: Dictionary = {}) -> Dictionary:
@@ -20,7 +22,8 @@ static func look_from(colors: Dictionary, appearance: Dictionary = {}) -> Dictio
 		"pants": colors.get("pants", Color("#23232c")),
 		"long_hair": bool(colors.get("long_hair", false)),
 		"hair_style": int(appearance.get("hair_style", colors.get("hair_style", 2 if bool(colors.get("long_hair", false)) else 0))),
-		"accent": colors.get("accent", outfit.lightened(0.35)),
+		"accent": colors.get("accent", Color("#e9e2d2")),
+		"top": int(appearance.get("top", colors.get("top", 0))),
 	}
 
 
@@ -32,10 +35,12 @@ static func npc_look(color_hex: String, female: bool, seed_value: int) -> Dictio
 		"skin": Color(skins[seed_value % skins.size()]),
 		"hair": Color(hairs[(seed_value / 3) % hairs.size()]),
 		"outfit": base.darkened(0.15),
-		"pants": Color("#25252e"),
+		"pants": Color(["#25252e", "#2b3a55", "#4a4036", "#1d2026"][(seed_value / 2) % 4]),
+		"shoes": Color(["#1c1a1d", "#8c2f2a", "#6a3b22"][seed_value % 3]),
+		"top": (seed_value * 3 + 1) % 5,
 		"long_hair": female,
 		"hair_style": (2 if seed_value % 2 == 0 else 3) if female else [0, 1, 4][seed_value % 3],
-		"accent": base.lightened(0.3),
+		"accent": Color(["#e9e2d2", "#d9a441", "#1c1c20"][(seed_value / 5) % 3]),
 	}
 
 
