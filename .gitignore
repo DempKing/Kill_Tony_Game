@@ -1,6 +1,4 @@
-.godot/
-*.import
-export/
-build/
+node_modules/
+dist/
 *.tmp
 .DS_Store

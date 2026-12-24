@@ -1,0 +1,12 @@
+{
+  "name": "Kill Tony: The Game",
+  "short_name": "Kill Tony",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#17131f",
+  "theme_color": "#17131f",
+  "icons": [
+    { "src": "./icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

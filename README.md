@@ -1,111 +1,69 @@
 # Kill Tony: The Game
 
-A single-player comedy career and life simulation for Windows PC / Steam.
-You arrive in Austin, Texas with $180, a bag, and a journal of bad jokes.
-Work bad jobs, find material, write, bomb, improve, and try to turn a Kill
-Tony bucket pull into a career.
+Your name comes out of the bucket. You've got sixty seconds, then Tony wants
+to know where you live.
 
 ## [▶ Play in your browser](https://dempking.github.io/Kill_Tony_Game/)
 
-[![Play now](https://img.shields.io/badge/%E2%96%B6%20PLAY%20NOW-in%20your%20browser-b88cff?style=for-the-badge)](https://dempking.github.io/Kill_Tony_Game/)
+It works on phones and computers. Progress saves in your browser. On a phone, use
+"Add to Home Screen" to play it full screen.
 
-No install needed: **https://dempking.github.io/Kill_Tony_Game/**. Click the
-page once to enable sound. Progress saves in your browser.
+A fan-made parody. All jokes, guests and dialogue are fictional, and the
+show, its hosts and the venue have not approved or endorsed it.
 
-> **Status:** prototype. All six phases run in Godot 4.3: Austin arrival,
-> Kill Tony nights, the living Austin career, touring, arenas and legacy, and
-> a Steam stub.
-> - **3D:** the street, the clubs, tour venues and the Kill Tony stage are 3D.
->   Art is CC0 from Poly Haven and Quaternius; nothing is partner-approved.
-> - **Tests:** 1,641 automated checks pass, and a scripted playtest drives the
->   game from the title screen to an arena show.
-> - **Latest pass:** live shows (deliveries, punchline timing, crowd moods,
->   hecklers, nightly goals), levels and perks, 3D interiors, and a new look
->   and sound for every screen.
-> - **Not yet done:** a human playtest, running the Windows build on Windows,
->   frame-rate checks on real GPUs, and Steam.
->
-> See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md).
+## How it plays
 
-## Browser build
+**The minute.** Pick a joke from your hand and the setup plays out. Then
+comes the pause: the spotlight closes on you, and the longer you wait before
+the punchline, the bigger the laugh, until the room breaks. As the laugh falls,
+tag the joke or roll into the next one. Your score is the laughter itself,
+added up over sixty seconds. The kitten means time. The bear means leave.
 
-Every push to `main` runs the tests, builds the web version, and publishes it
-to GitHub Pages (`.github/workflows/pages.yml`). Use a desktop browser
-(Chrome, Edge or Firefox) with WebGL 2. It has been tested in headless
-Chromium only, not yet on real hardware.
+**The interview.** Four questions. Read whether they're fishing, teasing or
+swinging, and spend your nerve on the right answer. Admit something true and
+it becomes a joke you can tell next week.
 
-## Engine
+**The season.** Ten Mondays. In between, write, hit open mics, work, buy gear
+or see what happens. Joke book, golden ticket, regular, arena.
 
-- **Godot 4.3 stable** (standard build, not .NET), typed GDScript.
-- Renderer: GL Compatibility (broad Windows GPU support).
-- No external services, no AI services, no Steam needed to run.
-
-## Run
-
-1. Install Godot 4.3: https://godotengine.org/download
-2. Open `project.godot` in the editor (this imports the project and builds
-   the global class cache), then press F5. Or from a terminal:
-   ```
-   godot --path . --import          # first time only
-   godot --path .
-   ```
-3. Main scene: `res://scenes/boot/boot.tscn`.
-
-The game runs fully offline. In debug/editor runs, F12 opens the developer
-panel.
-
-## Tests
-
-```
-godot --headless --path . --import
-godot --headless --path . -s res://tests/run_tests.gd
-```
-Exit code 0 means every test passed. See [docs/TESTING.md](docs/TESTING.md).
-
-## Automated playtest (dev only)
-
-```
-godot --path . -- --playtest=/some/output/dir
-```
-Add `--part=<name>` to run one part: `start`, `life`, `menus`, `show`, `kt`,
-`tour` or `panel`. Parts are independent, so they can run at the same time
-(give each its own `XDG_DATA_HOME`). The full run plays through the title screen, character creation, the arrival, the
-journal, the hostel, an open-mic set with results, Monday signup, and a full
-Kill Tony night (forced pull, set, interview, rewards). It saves a numbered
-screenshot at each step. It needs a display; on a headless Linux box use
-`xvfb-run`.
-
-## Export (Windows)
-
-1. Install the Godot 4.3 export templates (Editor → Manage Export Templates).
-2. `export_presets.cfg` defines:
-   - **Windows Desktop (Release)**: no developer panel, tests excluded.
-   - **Windows Desktop (Dev)**: adds the `dev` feature tag so the developer panel works.
-3. `godot --headless --path . --export-release "Windows Desktop (Release)" export/windows/KillTonyTheGame.exe`
-
-The `include_filter` packs the JSON content under `data/`. **The export has
-not been tested.**
-
-## Controls
-
-| Action | Keyboard | Controller |
+| | Phone | Keyboard |
 |---|---|---|
-| Move | WASD / arrows | D-pad / left stick |
-| Interact | E | A |
-| Journal | J | Y |
-| Phone / calendar | P | X |
-| Wait one block | T | RB |
-| Menu / back | Esc | Start / B |
+| Pick a joke | Tap a card | 1, 2, 3 |
+| Punchline, tag, end the set | Tap the big button | Space |
+| Work the crowd | Tap the green bubble | R |
+| Pause | Gear | Esc |
 
-Keys can be remapped in Settings.
+Settings has relaxed timing (no interview timer) and a less-motion mode.
 
-## Docs
+## Develop
 
-- [GAME_DESIGN.md](docs/GAME_DESIGN.md): mechanics as implemented
-- [ARCHITECTURE.md](docs/ARCHITECTURE.md): systems, scenes, persistence, platform adapters
-- [BALANCING.md](docs/BALANCING.md): economy, scoring, probabilities
-- [CONTENT_GUIDE.md](docs/CONTENT_GUIDE.md): adding jokes, venues, NPCs, events, interviews
-- [ASSET_APPROVALS.md](docs/ASSET_APPROVALS.md): placeholder vs approved assets
-- [TESTING.md](docs/TESTING.md): automated and manual tests
-- [IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md): what's done, what isn't
-- [STEAM_RELEASE_CHECKLIST.md](docs/STEAM_RELEASE_CHECKLIST.md)
+Plain TypeScript and Canvas, built with Vite. Nothing but fonts ships from npm,
+and every drawing and sound is made in code.
+
+```
+npm install
+npm run dev      # play locally
+npm test         # rules, content and full simulated seasons
+npm run build    # production build in dist/
+```
+
+Every push to `main` tests, builds and publishes to GitHub Pages.
+
+| Where | What |
+|---|---|
+| `src/game/minute.ts` | The set: pauses, laughs, tags, scoring |
+| `src/game/interview.ts`, `career.ts` | The interview and the ten-week season |
+| `src/game/bot.ts` | A simulated player, used to test and tune difficulty |
+| `src/content/` | Jokes, questions, guests, events, gear |
+| `src/art/` | The cartoon people, stage, desk and crowd |
+| `src/core/audio.ts` | Crowd, band, kitten and bear |
+| `src/ui/` | Screens and styles |
+
+To add a joke, add an entry to `src/content/jokes.ts`. `power` is how hard it
+hits (1 to 10), `fuse` is how many seconds of silence it can take, and `cb` is
+what a callback calls it.
+
+Fonts: Dela Gothic One, Bricolage Grotesque and Covered By Your Grace (SIL Open
+Font License).
+
+The earlier Godot version is in the history at commit `7d3a788`.
